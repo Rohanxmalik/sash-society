@@ -215,6 +215,7 @@ Past receipts keep their amount because the price is copied to the `payments` ro
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Production | Payments |
 | `RAZORPAY_WEBHOOK_SECRET` | Production | Verifies webhooks |
 | `CRON_SECRET` | Production | Protects the daily job |
+| `CLIENT_IP_HEADER` | Optional | Header holding the visitor's address for rate limits: `cf-connecting-ip` (default, Render) or `x-real-ip` (Railway). Only ever a header the host's edge replaces. |
 | `WELCOME_EMAILS_ENABLED` | Optional | `true` lets `/admin/invitations` send the welcome email. Leave it unset until the client approves the email. |
 | `DEV_MAIL_FILE` | Development | Where emails are written when Resend is off |
 

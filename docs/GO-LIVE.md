@@ -1,5 +1,7 @@
 # Go-Live Runbook
 
+> This is how the site first went live on Render. To move it to Railway, follow [MOVE-TO-RAILWAY.md](MOVE-TO-RAILWAY.md).
+
 Every step to put the site live, in order. Allow about 2 hours once you have what is in [CLIENT-MEETING.md](CLIENT-MEETING.md). DNS can add up to a few hours, so start with step 1.
 
 Tick the steps as you go. Keep the secrets in a password manager, never in a file in this repo.
