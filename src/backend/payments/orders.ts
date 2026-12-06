@@ -45,6 +45,11 @@ function toCheckoutOrder(
   };
 }
 
+// Razorpay ignores a prefilled phone with spaces or dashes and asks again, so
+// only the leading + and the digits are passed on.
+const checkoutContact = (phone: string | null | undefined) =>
+  phone ? phone.replace(/[^\d+]/g, "") : undefined;
+
 export async function createMembershipOrder(
   deps: PaymentDeps,
   buyer: Buyer,
@@ -102,7 +107,7 @@ export async function createMembershipOrder(
       prefill: {
         name: profile?.fullName ?? buyer.name,
         email: buyer.email,
-        contact: profile?.phone,
+        contact: checkoutContact(profile?.phone),
       },
     }),
   };
@@ -169,7 +174,7 @@ export async function createEventOrder(
       amountMinor,
       currency,
       description,
-      prefill: { name: fullName, email, contact: whatsapp },
+      prefill: { name: fullName, email, contact: checkoutContact(whatsapp) },
     }),
   };
 }

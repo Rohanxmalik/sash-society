@@ -67,12 +67,12 @@ describe("createMembershipOrder", () => {
     });
   });
 
-  test("prefills the member's phone for the payment popup", async () => {
+  test("prefills the member's phone for the payment popup, as Razorpay reads it", async () => {
     const result = await order(CHECKOUT);
 
     expect(result).toMatchObject({
       ok: true,
-      order: { prefill: { contact: "+91 98765 43210" } },
+      order: { prefill: { contact: "+919876543210" } },
     });
   });
 
@@ -165,6 +165,12 @@ describe("createEventOrder", () => {
       amountMinor: 500000,
       userId: null,
     });
+  });
+
+  test("prefills the WhatsApp number for the payment popup, as Razorpay reads it", async () => {
+    const result = await createEventOrder(harness.deps, REGISTRATION, null);
+
+    expect(result.ok && result.order.prefill.contact).toMatch(/^\+?\d+$/);
   });
 
   test("links the registration to a logged-in member", async () => {
