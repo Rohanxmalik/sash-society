@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { isAdminEmail, requireSession } from "@/backend/auth/session";
+import { isOnCommittee } from "@/backend/committees/links";
 import { getDb } from "@/backend/db";
 import {
   findLatestMembership,
@@ -45,10 +46,11 @@ export default async function ProfilePage() {
   const { user } = await requireSession();
   const db = getDb();
 
-  const [profile, membership, registrations] = await Promise.all([
+  const [profile, membership, registrations, onCommittee] = await Promise.all([
     findProfile(db, user.id),
     loadMembership(user.id),
     listMemberRegistrations(db, user.id),
+    isOnCommittee(db, user.id),
   ]);
 
   return (
@@ -98,6 +100,13 @@ export default async function ProfilePage() {
               <h2 className="text-lg font-bold text-ink font-heading mb-5">
                 Your Details
               </h2>
+              {onCommittee && (
+                <p className="mb-5 text-sm text-ink-light">
+                  You are on a SASS committee. Your photo, name, designation and
+                  institution below also appear on the committee pages, and change
+                  there when you save them here.
+                </p>
+              )}
               {profile && (
                 <div className="mb-6">
                   <PhotoUploader initial={profile.photo} />

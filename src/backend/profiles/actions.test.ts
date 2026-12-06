@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   requireSession: vi.fn(),
   getDb: vi.fn(),
   setPassword: vi.fn(),
+  updateTag: vi.fn(),
 }));
 
 vi.mock("@/backend/auth/session", () => ({
@@ -22,7 +23,7 @@ vi.mock("@/backend/db", () => ({ getDb: mocks.getDb }));
 vi.mock("@/backend/auth", () => ({
   getAuth: () => ({ api: { setPassword: mocks.setPassword } }),
 }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: mocks.updateTag }));
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
 
 const VALID = {
@@ -41,6 +42,7 @@ beforeEach(async () => {
   ]);
   mocks.getDb.mockReturnValue(testDb.db);
   mocks.requireSession.mockResolvedValue({ user: { id: "member" } });
+  mocks.updateTag.mockClear();
 });
 
 afterEach(async () => {
@@ -108,6 +110,12 @@ describe("saveProfileAction", () => {
     expect((await findProfile(testDb.db, "member"))?.fullName).toBe("Asha Rao");
   });
 
+  test("refreshes the committee cards, which may show this profile", async () => {
+    await saveProfileAction(VALID);
+
+    expect(mocks.updateTag).toHaveBeenCalledWith("committees");
+  });
+
   test("ignores a user id sent in the form", async () => {
     await saveProfileAction({ ...VALID, userId: "victim" });
 
@@ -156,6 +164,14 @@ describe("savePhotoAction", () => {
     expect(await savePhotoAction(PHOTO)).toEqual({ ok: true });
 
     expect((await findProfile(testDb.db, "member"))?.photo).toBe(PHOTO);
+  });
+
+  test("refreshes the committee cards, which may show this photo", async () => {
+    mocks.updateTag.mockClear();
+
+    await savePhotoAction(PHOTO);
+
+    expect(mocks.updateTag).toHaveBeenCalledWith("committees");
   });
 
   test("rejects anything that is not an image", async () => {

@@ -8,14 +8,17 @@ import {
   createHarness,
   type Harness,
 } from "@/backend/test/harness";
+import { listCommitteeLinks } from "@/backend/committees/links";
 import {
   approveAction,
   importMembersAction,
+  linkCommitteeAction,
   reinstateAction,
   rejectAction,
   removeAction,
   resendPaymentEmailAction,
   resendWelcomeAction,
+  unlinkCommitteeAction,
 } from "./actions";
 
 const mocks = vi.hoisted(() => ({
@@ -25,12 +28,13 @@ const mocks = vi.hoisted(() => ({
   redirect: vi.fn((path: string) => {
     throw new Error(`REDIRECT ${path}`);
   }),
+  updateTag: vi.fn(),
 }));
 
 vi.mock("@/backend/auth/session", () => ({ requireAdmin: mocks.requireAdmin }));
 vi.mock("@/backend/db", () => ({ getDb: mocks.getDb }));
 vi.mock("@/backend/runtime", () => ({ getPaymentDeps: mocks.getPaymentDeps }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: mocks.updateTag }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 
 const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
@@ -60,6 +64,7 @@ beforeEach(async () => {
     user: { id: "admin", email: "admin@example.org" },
   });
   await addMember(harness);
+  mocks.updateTag.mockClear();
 });
 
 afterEach(async () => {
@@ -247,5 +252,47 @@ describe("importMembersAction", () => {
     );
 
     expect(result.problems).toEqual(["This file is too large."]);
+  });
+});
+
+describe("committee link actions", () => {
+  test("linking needs an admin", async () => {
+    mocks.requireAdmin.mockRejectedValue(new Error("NEXT_REDIRECT"));
+
+    await expect(
+      linkCommitteeAction(form({ personId: "kais", userId: "user-1" }))
+    ).rejects.toThrow("NEXT_REDIRECT");
+    await expect(unlinkCommitteeAction(form({ personId: "kais" }))).rejects.toThrow(
+      "NEXT_REDIRECT"
+    );
+
+    expect(await listCommitteeLinks(db())).toEqual([]);
+  });
+
+  test("links a person and refreshes the committee cards", async () => {
+    await expect(
+      linkCommitteeAction(form({ personId: "kais", userId: "user-1" }))
+    ).rejects.toThrow(/^REDIRECT \/admin\/committees\?notice=Linked\./);
+
+    expect((await listCommitteeLinks(db())).map(({ personId }) => personId)).toEqual(["kais"]);
+    expect(mocks.updateTag).toHaveBeenCalledWith("committees");
+  });
+
+  test("unlinks a person and refreshes the committee cards", async () => {
+    await linkCommitteeAction(form({ personId: "kais", userId: "user-1" })).catch(() => {});
+    mocks.updateTag.mockClear();
+
+    await expect(unlinkCommitteeAction(form({ personId: "kais" }))).rejects.toThrow(
+      /^REDIRECT \/admin\/committees\?notice=Unlinked\./
+    );
+
+    expect(await listCommitteeLinks(db())).toEqual([]);
+    expect(mocks.updateTag).toHaveBeenCalledWith("committees");
+  });
+
+  test("reports a committee person it cannot find", async () => {
+    await expect(
+      linkCommitteeAction(form({ personId: "nobody", userId: "user-1" }))
+    ).rejects.toThrow(/notice=This%20committee%20member%20could%20not%20be%20found/);
   });
 });

@@ -13,6 +13,7 @@ const ADMIN_LINKS = [
   { label: "Events", href: "/admin/events" },
   { label: "Journal", href: "/admin/journal" },
   { label: "Payments", href: "/admin/payments" },
+  { label: "Committees", href: "/admin/committees" },
   { label: "Import", href: "/admin/import" },
 ];
 

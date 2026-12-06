@@ -1,29 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { advisoryCommittee } from "@/frontend/content/committees/advisory";
-import { internationalCommittee } from "@/frontend/content/committees/international";
-import { managingCommittee } from "@/frontend/content/committees/managing";
-import { nationalCommittee } from "@/frontend/content/committees/national";
-import { regionalCommittee } from "@/frontend/content/committees/regional";
+import type { CommitteeMember } from "@/shared/types";
 import { TeamCard } from "./team-card";
 
-const tabs = [
-  { id: "managing", label: "Managing", members: managingCommittee },
-  { id: "advisory", label: "Advisory", members: advisoryCommittee },
-  { id: "international", label: "International", members: internationalCommittee },
-  { id: "national", label: "National", members: nationalCommittee },
-  { id: "regional", label: "Regional", members: regionalCommittee },
-];
+type Tab = { id: string; label: string; members: CommitteeMember[] };
 
-export function CommitteeTabs() {
-  const [activeId, setActiveId] = useState("managing");
-  const active = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
+export function CommitteeTabs({ committees }: { committees: Tab[] }) {
+  const [activeId, setActiveId] = useState(committees[0]?.id);
+  const active = committees.find((tab) => tab.id === activeId) ?? committees[0];
 
   return (
     <>
       <div className="flex flex-wrap gap-2 mb-8">
-        {tabs.map((tab) => (
+        {committees.map((tab) => (
           <button
             key={tab.id}
             type="button"
@@ -41,8 +31,8 @@ export function CommitteeTabs() {
       </div>
 
       <div className="grid gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-        {active.members.map((member) => (
-          <TeamCard key={member.name} member={member} />
+        {active?.members.map((member) => (
+          <TeamCard key={member.id} member={member} />
         ))}
       </div>
     </>

@@ -1,4 +1,5 @@
 export * from "./auth";
+export * from "./committees";
 export * from "./counters";
 export * from "./events";
 export * from "./journal";

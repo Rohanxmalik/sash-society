@@ -1,6 +1,9 @@
 import type { Currency } from "./money";
 
 export interface CommitteeMember {
+  // Names the person, not the card: someone on two committees has one id, so
+  // linking them to their member account updates both cards.
+  id: string;
   name: string;
   title: string;
   institution: string;

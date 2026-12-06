@@ -1,8 +1,10 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/backend/auth/session";
+import { COMMITTEES_TAG } from "@/backend/committees/cache-tag";
+import { linkCommitteePerson, unlinkCommitteePerson } from "@/backend/committees/links";
 import { getDb } from "@/backend/db";
 import { sendPaymentEmail } from "@/backend/payments/notify";
 import { getPaymentDeps } from "@/backend/runtime";
@@ -85,6 +87,24 @@ export async function updateMemberEmailAction(formData: FormData) {
     field(formData, "email")
   );
   finish(memberPath(formData), result);
+}
+
+export async function linkCommitteeAction(formData: FormData) {
+  await requireAdmin();
+  const result = await linkCommitteePerson(
+    getDb(),
+    field(formData, "personId"),
+    field(formData, "userId")
+  );
+  updateTag(COMMITTEES_TAG);
+  finish("/admin/committees", result);
+}
+
+export async function unlinkCommitteeAction(formData: FormData) {
+  await requireAdmin();
+  const result = await unlinkCommitteePerson(getDb(), field(formData, "personId"));
+  updateTag(COMMITTEES_TAG);
+  finish("/admin/committees", result);
 }
 
 export async function resendWelcomeAction(formData: FormData) {

@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
-import { logIn, PASSWORD, signInAsAdmin, signUp, uniqueEmail } from "./helpers";
+import {
+  logIn,
+  openProfile,
+  PASSWORD,
+  signInAsAdmin,
+  signUp,
+  uniqueEmail,
+} from "./helpers";
 
 test.beforeEach(({ page }) => {
   page.on("dialog", (dialog) => dialog.accept());
@@ -211,4 +218,50 @@ test("the admin imports existing members from a CSV", async ({ page }) => {
   await expect(page.getByText("1 member imported")).toBeVisible();
   await page.goto(`/admin/members?q=${encodeURIComponent(email)}`);
   await expect(page.getByRole("link", { name: email })).toBeVisible();
+});
+
+test("a committee card follows the linked member's own profile", async ({ page, browser }) => {
+  const email = uniqueEmail();
+  const memberPage = await (await browser.newContext()).newPage();
+  await signUp(memberPage, email);
+
+  await signInAsAdmin(page);
+  await page.goto("/admin/committees");
+  const row = page.getByRole("row").filter({ hasText: "Prof. R. N. Tripathi" });
+  await row
+    .getByLabel("Member account for Prof. R. N. Tripathi")
+    .selectOption({ label: `Asha Rao (${email})` });
+  await row.getByRole("button", { name: "Link" }).click();
+  await expect(page.getByText("Linked.")).toBeVisible();
+
+  await openProfile(memberPage);
+  await expect(memberPage.getByText("You are on a SASS committee")).toBeVisible();
+  await memberPage.getByLabel("Institution").fill("JRD State University, Chitrakoot");
+  await memberPage.getByRole("button", { name: "Save Profile" }).click();
+  await expect(memberPage.getByText("Your profile has been saved")).toBeVisible();
+  await memberPage
+    .getByLabel("Upload Photo")
+    .setInputFiles("public/images/committees/advisory/prof-kl-sharma.jpg");
+  await expect(memberPage.getByRole("button", { name: "Remove photo" })).toBeVisible();
+
+  await memberPage.goto("/committees/managing");
+  await expect(memberPage.getByText("Prof. Asha Rao")).toBeVisible();
+  await expect(
+    memberPage.getByText("Assistant Professor, JRD State University, Chitrakoot")
+  ).toBeVisible();
+  const photo = memberPage.getByRole("img", { name: "Prof. Asha Rao", exact: true });
+  await photo.scrollIntoViewIfNeeded();
+  await expect(photo).toHaveAttribute("src", /^\/api\/committees\/photo\/r-n-tripathi\?v=\d+$/);
+  await expect
+    .poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+
+  await page
+    .getByRole("row")
+    .filter({ hasText: "Prof. R. N. Tripathi" })
+    .getByRole("button", { name: "Unlink" })
+    .click();
+  await expect(page.getByText("Unlinked.")).toBeVisible();
+  await memberPage.goto("/committees/managing");
+  await expect(memberPage.getByText("Prof. R. N. Tripathi")).toBeVisible();
 });

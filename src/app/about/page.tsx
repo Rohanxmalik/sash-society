@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
+import { getResolvedCommittees } from "@/backend/committees/cached";
 import { PageHero } from "@/frontend/components/ui/page-hero";
 import { Container } from "@/frontend/components/ui/container";
 import { SectionHeading } from "@/frontend/components/ui/section-heading";
@@ -51,7 +53,16 @@ const activities = [
   },
 ];
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  // Runs per request, so `next build` does not need the database. The committee
+  // data itself comes from Next's cache.
+  await connection();
+  const committees = (await getResolvedCommittees()).map(({ id, label, members }) => ({
+    id,
+    label,
+    members,
+  }));
+
   return (
     <>
       <PageHero
@@ -168,7 +179,7 @@ export default function AboutPage() {
             title="Our Committees"
             description="The members who guide and support the work of the Society."
           />
-          <CommitteeTabs />
+          <CommitteeTabs committees={committees} />
         </Container>
       </section>
     </>

@@ -22,6 +22,13 @@
       "when": 1793651649981,
       "tag": "0002_messy_firebird",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796554780078,
+      "tag": "0003_committee_links",
+      "breakpoints": true
     }
   ]
 }

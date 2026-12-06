@@ -18,6 +18,8 @@ export function TeamCard({ member }: { member: CommitteeMember }) {
             src={member.image}
             alt={member.name}
             fill
+            // Members' own photos are already resized when they upload them.
+            unoptimized={member.image.startsWith("/api/")}
             className="object-cover object-top group-hover:scale-110 transition-transform duration-700 ease-out"
           />
         ) : (

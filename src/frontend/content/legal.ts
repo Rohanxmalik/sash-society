@@ -11,7 +11,7 @@ export type LegalDocument = {
 const { name, email, address, phone } = siteConfig;
 const CONTACT_LINE = `${name}, ${address}. Email: ${email}. Phone: ${phone}.`;
 
-export const LEGAL_UPDATED_ON = "3 November 2026";
+export const LEGAL_UPDATED_ON = "6 December 2026";
 
 export const privacyPolicy: LegalDocument = {
   title: "Privacy Policy",
@@ -44,6 +44,12 @@ export const privacyPolicy: LegalDocument = {
       heading: "The Public Members List",
       paragraphs: [
         "If you are an active member, your name, membership type, designation and institution appear in the public members list on this website. You can turn this off at any time on your profile page. Your email, phone number and other details are never shown there.",
+      ],
+    },
+    {
+      heading: "Committee Pages",
+      paragraphs: [
+        "If you serve on a SASS committee, the committee pages show your name, photo, designation and institution, taken from your profile, and change when you update it. Your profile page tells you when this applies. Your email and phone number are never shown there.",
       ],
     },
     {
