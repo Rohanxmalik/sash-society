@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { admin, emailOTP } from "better-auth/plugins";
-import { CLIENT_IP_HEADER } from "@/backend/client-ip";
+import { clientIpHeader } from "@/backend/client-ip";
 import * as schema from "@/backend/db/schema";
 import type { Db } from "@/backend/db/types";
 import type { Email, SendEmail } from "@/backend/email/sender";
@@ -103,7 +103,7 @@ export function createAuth({
     },
     advanced: {
       // Without a client IP, every visitor would share one limit.
-      ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
+      ipAddress: { ipAddressHeaders: [clientIpHeader()] },
     },
     // throw hands unexpected errors to handleAuthRequest. Otherwise the router
     // writes them straight to console.error, query parameters included.

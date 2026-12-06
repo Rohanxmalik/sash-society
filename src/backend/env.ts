@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CLIENT_IP_HEADERS } from "./client-ip";
 
 const MIN_SECRET_LENGTH = 32;
 const PRODUCTION_ONLY_KEYS = [
@@ -47,6 +48,11 @@ const envSchema = z
     ADMIN_EMAILS: emailList,
     // Off until the client approves the welcome email and the site has moved
     // host. The send action checks this on the server.
+    // Which edge header holds the visitor's address. See client-ip.ts.
+    CLIENT_IP_HEADER: z.preprocess(
+      blankToUndefined,
+      z.enum(CLIENT_IP_HEADERS).default("cf-connecting-ip")
+    ),
     WELCOME_EMAILS_ENABLED: z
       .preprocess(blankToUndefined, z.enum(["true", "false"]).optional())
       .transform((value) => value === "true"),

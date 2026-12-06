@@ -96,6 +96,19 @@ describe("parseEnv", () => {
     );
   });
 
+  test("reads visitor addresses from Cloudflare's header unless told otherwise", () => {
+    expect(parseEnv(PRODUCTION).CLIENT_IP_HEADER).toBe("cf-connecting-ip");
+    expect(parseEnv({ ...PRODUCTION, CLIENT_IP_HEADER: "x-real-ip" }).CLIENT_IP_HEADER).toBe(
+      "x-real-ip"
+    );
+  });
+
+  test("refuses a client address header that visitors can set", () => {
+    expect(() => parseEnv({ ...PRODUCTION, CLIENT_IP_HEADER: "x-forwarded-for" })).toThrow(
+      "CLIENT_IP_HEADER"
+    );
+  });
+
   test("reads admin emails as a tidy list", () => {
     const env = parseEnv({
       ...VALID,
