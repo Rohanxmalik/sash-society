@@ -15,6 +15,7 @@ const ADMIN_LINKS = [
   { label: "Payments", href: "/admin/payments" },
   { label: "Committees", href: "/admin/committees" },
   { label: "Import", href: "/admin/import" },
+  { label: "Welcome Emails", href: "/admin/invitations" },
 ];
 
 // Holds no data. Every admin page and action checks requireAdmin() itself,

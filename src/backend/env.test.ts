@@ -84,6 +84,18 @@ describe("parseEnv", () => {
     expect(parseEnv(PRODUCTION).EMAIL_FROM).toBe("SASS <no-reply@example.org>");
   });
 
+  test("keeps the welcome emails switched off unless set to true", () => {
+    expect(parseEnv(PRODUCTION).WELCOME_EMAILS_ENABLED).toBe(false);
+    expect(parseEnv({ ...PRODUCTION, WELCOME_EMAILS_ENABLED: "" }).WELCOME_EMAILS_ENABLED).toBe(false);
+    expect(parseEnv({ ...PRODUCTION, WELCOME_EMAILS_ENABLED: "true" }).WELCOME_EMAILS_ENABLED).toBe(true);
+  });
+
+  test("refuses a welcome email switch that is not true or false", () => {
+    expect(() => parseEnv({ ...PRODUCTION, WELCOME_EMAILS_ENABLED: "yes" })).toThrow(
+      "WELCOME_EMAILS_ENABLED"
+    );
+  });
+
   test("reads admin emails as a tidy list", () => {
     const env = parseEnv({
       ...VALID,

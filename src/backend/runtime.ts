@@ -53,3 +53,5 @@ export function getPaymentDeps(): PaymentDeps {
     now: () => new Date(),
   };
 }
+
+export const welcomeEmailsEnabled = () => getEnv().WELCOME_EMAILS_ENABLED;

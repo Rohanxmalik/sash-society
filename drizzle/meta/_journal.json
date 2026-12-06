@@ -29,6 +29,13 @@
       "when": 1796554780078,
       "tag": "0003_committee_links",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796560829491,
+      "tag": "0004_member_invitations",
+      "breakpoints": true
     }
   ]
 }

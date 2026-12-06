@@ -18,6 +18,8 @@ import {
   removeAction,
   resendPaymentEmailAction,
   resendWelcomeAction,
+  sendInvitationsAction,
+  sendTestInvitationAction,
   unlinkCommitteeAction,
 } from "./actions";
 
@@ -29,11 +31,15 @@ const mocks = vi.hoisted(() => ({
     throw new Error(`REDIRECT ${path}`);
   }),
   updateTag: vi.fn(),
+  welcomeEmailsEnabled: vi.fn(() => false),
 }));
 
 vi.mock("@/backend/auth/session", () => ({ requireAdmin: mocks.requireAdmin }));
 vi.mock("@/backend/db", () => ({ getDb: mocks.getDb }));
-vi.mock("@/backend/runtime", () => ({ getPaymentDeps: mocks.getPaymentDeps }));
+vi.mock("@/backend/runtime", () => ({
+  getPaymentDeps: mocks.getPaymentDeps,
+  welcomeEmailsEnabled: mocks.welcomeEmailsEnabled,
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), updateTag: mocks.updateTag }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 
@@ -65,6 +71,7 @@ beforeEach(async () => {
   });
   await addMember(harness);
   mocks.updateTag.mockClear();
+  mocks.welcomeEmailsEnabled.mockReturnValue(false);
 });
 
 afterEach(async () => {
@@ -294,5 +301,45 @@ describe("committee link actions", () => {
     await expect(
       linkCommitteeAction(form({ personId: "nobody", userId: "user-1" }))
     ).rejects.toThrow(/notice=This%20committee%20member%20could%20not%20be%20found/);
+  });
+});
+
+describe("welcome email actions", () => {
+  beforeEach(async () => {
+    await addLiveMembership(harness, "user-1");
+  });
+
+  test("need an admin", async () => {
+    mocks.requireAdmin.mockRejectedValue(new Error("NEXT_REDIRECT"));
+    mocks.welcomeEmailsEnabled.mockReturnValue(true);
+
+    await expect(sendInvitationsAction()).rejects.toThrow("NEXT_REDIRECT");
+    await expect(sendTestInvitationAction()).rejects.toThrow("NEXT_REDIRECT");
+
+    expect(harness.mail).toEqual([]);
+  });
+
+  test("refuse to send while the switch is off", async () => {
+    await expect(sendInvitationsAction()).rejects.toThrow(
+      /^REDIRECT \/admin\/invitations\?notice=Sending%20is%20switched%20off/
+    );
+
+    expect(harness.mail).toEqual([]);
+  });
+
+  test("send to waiting members once switched on", async () => {
+    mocks.welcomeEmailsEnabled.mockReturnValue(true);
+
+    await expect(sendInvitationsAction()).rejects.toThrow(/notice=Sent%201\./);
+
+    expect(harness.mail.map(({ to }) => to)).toEqual(["user-1@example.org"]);
+  });
+
+  test("send a test copy to the signed-in admin only, even while switched off", async () => {
+    await expect(sendTestInvitationAction()).rejects.toThrow(
+      /notice=Test%20email%20sent%20to%20admin%40example.org/
+    );
+
+    expect(harness.mail.map(({ to }) => to)).toEqual(["admin@example.org"]);
   });
 });

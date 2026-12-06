@@ -13,8 +13,9 @@ import { emailSchema } from "@/shared/validation/auth";
 
 type EmailValues = z.infer<typeof emailSchema>;
 
-// Answers the same way whether or not the account exists.
-export function ForgotPasswordForm() {
+// Answers the same way whether or not the account exists. The welcome email
+// links here with the member's address already filled in.
+export function ForgotPasswordForm({ defaultEmail = "" }: { defaultEmail?: string }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
@@ -22,7 +23,10 @@ export function ForgotPasswordForm() {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<EmailValues>({ resolver: zodResolver(emailSchema) });
+  } = useForm<EmailValues>({
+    resolver: zodResolver(emailSchema),
+    defaultValues: { email: defaultEmail },
+  });
 
   const onSubmit = async ({ email }: EmailValues) => {
     const result = await authProblem(

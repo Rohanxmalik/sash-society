@@ -1,5 +1,6 @@
 import { clientConfig } from "@/shared/client-config";
 import { formatDateIndia } from "@/shared/dates";
+import { siteConfig } from "@/shared/site-config";
 import type { Email, EmailAttachment } from "./sender";
 
 const { society, emails } = clientConfig;
@@ -117,6 +118,46 @@ export function welcomeMemberEmail({
     list: emails.memberWhatToExpect,
     action: { label: "View your profile", url: profileUrl },
     attachments,
+  });
+}
+
+// Sent once to members carried over from the old list. They have no password
+// yet, so the link opens "Forgot password" with their address filled in.
+export function memberInvitationEmail({
+  to,
+  name,
+  planName,
+  memberNumber,
+  expiresAt,
+  siteUrl,
+}: {
+  to: string;
+  name: string;
+  planName: string;
+  memberNumber: string | null;
+  expiresAt: Date | null;
+  siteUrl: string;
+}): Email {
+  const validity = expiresAt
+    ? `Valid until ${formatDateIndia(expiresAt)}.`
+    : "This is a life membership.";
+
+  return compose({
+    to,
+    subject: `Your ${society.shortName} membership is now online`,
+    paragraphs: [
+      `Dear ${name},`,
+      `The ${society.name} now runs its memberships through its website, ${new URL(siteUrl).host}. Your ${planName} has been carried over, so there is nothing to pay and no need to register again.`,
+      memberNumber ? `Member number: ${memberNumber}. ${validity}` : validity,
+      `To sign in for the first time, open the link below and ask for a password link for this email address, ${to}. Then choose your password and log in with this same address.`,
+    ],
+    action: {
+      label: "Choose your password",
+      url: `${siteUrl}/forgot-password?email=${encodeURIComponent(to)}`,
+    },
+    listTitle: "Once you are signed in, you can",
+    list: emails.invitationWhatYouCanDo,
+    footnote: `Your membership type and date of joining cannot be changed online. If either is wrong, please write to ${siteConfig.email}. Please always sign in with this email address: signing up again with a different address creates a new, unpaid membership.`,
   });
 }
 

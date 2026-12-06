@@ -44,6 +44,13 @@ export const clientConfig = {
   },
 
   emails: {
+    // The one-time email to members carried over from the old list.
+    invitationWhatYouCanDo: [
+      "Add your photo, and keep your name, designation and institution up to date.",
+      "Add your country, education, experience, publications and website.",
+      "Download your membership certificate.",
+      "Choose whether you appear in the public members list.",
+    ],
     memberWhatToExpect: [
       "Your membership certificate and payment receipt are attached to this email.",
       "You can download them again at any time from your profile page.",

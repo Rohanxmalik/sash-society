@@ -1,11 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  ADMIN_EMAIL,
+  latestLink,
   logIn,
+  mailSentTo,
   openProfile,
   PASSWORD,
   signInAsAdmin,
   signUp,
   uniqueEmail,
+  waitForMail,
 } from "./helpers";
 
 test.beforeEach(({ page }) => {
@@ -231,8 +235,9 @@ test("a committee card follows the linked member's own profile", async ({ page, 
   await row
     .getByLabel("Member account for Prof. R. N. Tripathi")
     .selectOption({ label: `Asha Rao (${email})` });
-  await row.getByRole("button", { name: "Link" }).click();
-  await expect(page.getByText("Linked.")).toBeVisible();
+  // "Change" when a run that failed part-way left this person linked.
+  await row.getByRole("button", { name: /^(Link|Change)$/ }).click();
+  await expect(page.getByText("Linked.", { exact: true })).toBeVisible();
 
   await openProfile(memberPage);
   await expect(memberPage.getByText("You are on a SASS committee")).toBeVisible();
@@ -250,18 +255,65 @@ test("a committee card follows the linked member's own profile", async ({ page, 
     memberPage.getByText("Assistant Professor, JRD State University, Chitrakoot")
   ).toBeVisible();
   const photo = memberPage.getByRole("img", { name: "Prof. Asha Rao", exact: true });
-  await photo.scrollIntoViewIfNeeded();
   await expect(photo).toHaveAttribute("src", /^\/api\/committees\/photo\/r-n-tripathi\?v=\d+$/);
-  await expect
-    .poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth))
-    .toBeGreaterThan(0);
+  // Fetched directly: the card's image loads lazily, which is slow to wait on.
+  const served = await memberPage.request.get((await photo.getAttribute("src")) as string);
+  expect(served.status()).toBe(200);
+  expect(served.headers()["content-type"]).toMatch(/^image\//);
 
   await page
     .getByRole("row")
     .filter({ hasText: "Prof. R. N. Tripathi" })
-    .getByRole("button", { name: "Unlink" })
+    .getByRole("button", { name: "Unlink", exact: true })
     .click();
-  await expect(page.getByText("Unlinked.")).toBeVisible();
+  await expect(page.getByText("Unlinked.", { exact: true })).toBeVisible();
   await memberPage.goto("/committees/managing");
   await expect(memberPage.getByText("Prof. R. N. Tripathi")).toBeVisible();
+});
+
+test("an imported member chooses a password from the welcome email and signs in", async ({
+  page,
+  browser,
+}) => {
+  const email = uniqueEmail();
+  const csv = [
+    "name,email,phone,designation,institution,plan,member_number,joined_on,expires_on",
+    `Meera Joshi,${email},,,,life-india,,2026-11-03,`,
+  ].join("\n");
+
+  await signInAsAdmin(page);
+  await page.getByRole("link", { name: "Import", exact: true }).click();
+  await page.getByLabel("CSV File").setInputFiles({
+    name: "members.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(csv),
+  });
+  await page.getByRole("button", { name: "Import Members" }).click();
+  await expect(page.getByText("1 member imported")).toBeVisible();
+
+  await page.getByRole("link", { name: "Welcome Emails" }).click();
+  await expect(
+    page.getByRole("button", { name: "Send to Waiting Members (up to 50)" })
+  ).toBeDisabled();
+  await expect(page.getByText("Sending is switched off")).toBeVisible();
+  await page.getByRole("button", { name: /^Send a Test to / }).click();
+  await expect(page.getByText(`Test email sent to ${ADMIN_EMAIL}.`)).toBeVisible();
+  await waitForMail(ADMIN_EMAIL, /^\[Test\] Your SASS membership is now online$/);
+  expect(mailSentTo(email)).toEqual([]);
+
+  const member = await (await browser.newContext()).newPage();
+  await member.goto(`/forgot-password?email=${encodeURIComponent(email)}`);
+  await expect(member.getByLabel("Email")).toHaveValue(email);
+  await member.getByRole("button", { name: "Send Reset Link" }).click();
+  await expect(member.getByText("If an account exists")).toBeVisible();
+
+  await member.goto(await latestLink(email, /reset/i));
+  await member.getByLabel("New Password").fill(PASSWORD);
+  await member.getByLabel("Confirm Password").fill(PASSWORD);
+  await member.getByRole("button", { name: "Change Password" }).click();
+  await member.getByRole("main").getByRole("link", { name: "Log In" }).click();
+  await logIn(member, email, PASSWORD);
+
+  await expect(member).toHaveURL("/profile");
+  await expect(member.getByText("Life Membership (India)")).toBeVisible();
 });

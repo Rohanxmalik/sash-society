@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   contactMessageEmail,
   eventConfirmationEmail,
+  memberInvitationEmail,
   membershipRejectedEmail,
   passwordResetEmail,
   signupCodeEmail,
@@ -131,5 +132,55 @@ describe("contact message email", () => {
 
     expect(email.to).toBe("society@example.org");
     expect(email.replyTo).toBe("asha@example.org");
+  });
+});
+
+describe("membership invitation email", () => {
+  const invitation = (expiresAt: Date | null = null) =>
+    memberInvitationEmail({
+      to: "rajen@example.org",
+      name: "Rajen Suntoo",
+      planName: "Life Membership (Abroad)",
+      memberNumber: "SASS/L/0012",
+      expiresAt,
+      siteUrl: "https://sass-socio.org",
+    });
+
+  test("tells the member their membership is already online", () => {
+    const { subject, text } = invitation();
+
+    expect(subject).toBe("Your SASS membership is now online");
+    expect(text).toContain("Dear Rajen Suntoo,");
+    expect(text).toContain("Life Membership (Abroad)");
+    expect(text).toContain("SASS/L/0012");
+    expect(text).toContain("nothing to pay");
+  });
+
+  test("says when a membership ends, and nothing for a life membership", () => {
+    expect(invitation(new Date("2027-11-02T00:00:00Z")).text).toContain("Valid until");
+    expect(invitation().text).not.toContain("Valid until");
+  });
+
+  test("links to choosing a password with the member's email filled in", () => {
+    const { text, html } = invitation();
+
+    expect(text).toContain(
+      "https://sass-socio.org/forgot-password?email=rajen%40example.org"
+    );
+    expect(html).toContain('href="https://sass-socio.org/forgot-password?email=rajen%40example.org"');
+    expect(text).toContain("rajen@example.org");
+  });
+
+  test("says what members can and cannot change themselves", () => {
+    const { text } = invitation();
+
+    expect(text).toMatch(/photo/i);
+    expect(text).toMatch(/designation/i);
+    expect(text).toMatch(/membership type and date of joining cannot be changed/i);
+    expect(text).toContain("info@sass-socio.org");
+  });
+
+  test("warns against signing up again with another address", () => {
+    expect(invitation().text).toMatch(/different (email )?address/i);
   });
 });

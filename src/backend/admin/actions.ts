@@ -6,8 +6,9 @@ import { requireAdmin } from "@/backend/auth/session";
 import { COMMITTEES_TAG } from "@/backend/committees/cache-tag";
 import { linkCommitteePerson, unlinkCommitteePerson } from "@/backend/committees/links";
 import { getDb } from "@/backend/db";
+import { sendInvitations, sendTestInvitation } from "@/backend/invitations/invitations";
 import { sendPaymentEmail } from "@/backend/payments/notify";
-import { getPaymentDeps } from "@/backend/runtime";
+import { getPaymentDeps, welcomeEmailsEnabled } from "@/backend/runtime";
 import { safeLogValue } from "@/backend/safe-log";
 import { safeRedirectPath } from "@/shared/safe-redirect";
 import { importMembers, type ImportResult } from "./import-members";
@@ -22,6 +23,8 @@ import {
 } from "./members";
 
 const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
+// Half of Resend's free daily allowance, so other emails still go out that day.
+const WELCOME_BATCH = 50;
 
 const field = (formData: FormData, name: string) =>
   String(formData.get(name) ?? "");
@@ -105,6 +108,34 @@ export async function unlinkCommitteeAction(formData: FormData) {
   const result = await unlinkCommitteePerson(getDb(), field(formData, "personId"));
   updateTag(COMMITTEES_TAG);
   finish("/admin/committees", result);
+}
+
+export async function sendInvitationsAction() {
+  await requireAdmin();
+
+  let result: AdminResult = {
+    ok: false,
+    message:
+      "Sending is switched off. Set WELCOME_EMAILS_ENABLED to true once the client has approved the email.",
+  };
+  if (welcomeEmailsEnabled()) {
+    const { sent, failed } = await sendInvitations(getPaymentDeps(), {
+      limit: WELCOME_BATCH,
+    });
+    result = {
+      ok: failed.length === 0,
+      message: failed.length
+        ? `Sent ${sent}. Not sent, and tried again next time: ${failed.join(", ")}.`
+        : `Sent ${sent}.`,
+    };
+  }
+  finish("/admin/invitations", result);
+}
+
+export async function sendTestInvitationAction() {
+  const { user } = await requireAdmin();
+  const result = await sendTestInvitation(getPaymentDeps(), user.email);
+  finish("/admin/invitations", result);
 }
 
 export async function resendWelcomeAction(formData: FormData) {

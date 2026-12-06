@@ -2,6 +2,7 @@ export * from "./auth";
 export * from "./committees";
 export * from "./counters";
 export * from "./events";
+export * from "./invitations";
 export * from "./journal";
 export * from "./memberships";
 export * from "./payments";

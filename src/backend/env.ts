@@ -45,6 +45,11 @@ const envSchema = z
     RAZORPAY_WEBHOOK_SECRET: optionalText,
     CRON_SECRET: optionalText,
     ADMIN_EMAILS: emailList,
+    // Off until the client approves the welcome email and the site has moved
+    // host. The send action checks this on the server.
+    WELCOME_EMAILS_ENABLED: z
+      .preprocess(blankToUndefined, z.enum(["true", "false"]).optional())
+      .transform((value) => value === "true"),
   })
   .superRefine((env, context) => {
     if (isLocalEnv(env.NODE_ENV)) return;
