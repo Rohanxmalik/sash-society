@@ -176,6 +176,7 @@ Access comes from the `ADMIN_EMAILS` variable, and there are no admin roles in t
 - **Events**: registrations per event with CSV export.
 - **Payments**: every paid or refunded payment, notes that need review, and a button to send a stuck email.
 - **Committees**: links each person on the committee pages to their member account, with a suggested match from the name. A linked person's cards show the name, photo, designation and institution from their own profile and change when they save it. Anyone not linked keeps the details in `src/shared/committees/`. Committee pages read profiles from Next's data cache, which saving a profile or a link clears, so visits do not keep Neon awake.
+- **Welcome Emails**: a one-time email to active members who have never set a password, telling them their membership is online and linking to "Forgot password" with their address filled in. It shows a preview and can send a test copy to the signed-in admin. Sending goes 50 at a time, records each member so nobody gets it twice, and is refused until `WELCOME_EMAILS_ENABLED` is `true`. The list of what members can change is in `src/shared/client-config.ts`.
 - **Import**: adds existing members from a CSV, using `public/member-import-template.csv`. Rows with problems are listed and skipped. A blank email is allowed: the member joins the list, and an admin adds the address later on their member page, which is what lets them sign in. Nobody is emailed, and imported members use "Forgot password" to get in.
 
 CSV exports have a BOM so Excel reads Indian names correctly, and formula-like cells are neutralised.
@@ -214,6 +215,7 @@ Past receipts keep their amount because the price is copied to the `payments` ro
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Production | Payments |
 | `RAZORPAY_WEBHOOK_SECRET` | Production | Verifies webhooks |
 | `CRON_SECRET` | Production | Protects the daily job |
+| `WELCOME_EMAILS_ENABLED` | Optional | `true` lets `/admin/invitations` send the welcome email. Leave it unset until the client approves the email. |
 | `DEV_MAIL_FILE` | Development | Where emails are written when Resend is off |
 
 `src/instrumentation.ts` validates these at boot and stops the server if one is wrong, so a bad deploy fails health checks and the old version keeps running.
