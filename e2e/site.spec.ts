@@ -46,7 +46,7 @@ test("the footer credits GenosAI with a link to its website", async ({ page }) =
 
   await expect(credit).toHaveAttribute("href", "https://genosai.tech");
   await expect(page.getByRole("contentinfo")).toContainText(
-    "Designed and developed by GenosAI"
+    "Designed & developed by GenosAI"
   );
 });
 

@@ -128,6 +128,16 @@ html {
   animation: credit-shimmer 6s ease-in-out infinite;
 }
 
+/* The same shimmer in teal, for the credit on the footer's cream paper. */
+.credit-shimmer--ink {
+  background-image: linear-gradient(
+    100deg,
+    var(--color-brand-dark-teal) 42%,
+    var(--color-brand-light-teal) 50%,
+    var(--color-brand-dark-teal) 58%
+  );
+}
+
 @keyframes credit-shimmer {
   0%,
   65% {

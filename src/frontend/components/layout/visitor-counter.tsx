@@ -20,7 +20,17 @@ const rememberCounted = (day: string) => {
   }
 };
 
-export function VisitorCounter() {
+// "paper" is for the cream part of the footer, "sheet" for the teal part.
+const TONES = {
+  sheet: { text: "text-white/55", number: "text-brand-gold", loaded: "" },
+  paper: {
+    text: "text-ink-muted",
+    number: "text-brand-dark-teal",
+    loaded: "rounded-full bg-ink/5 px-3 py-1",
+  },
+};
+
+export function VisitorCounter({ tone = "sheet" }: { tone?: keyof typeof TONES }) {
   const [total, setTotal] = useState<number | null>(null);
 
   useEffect(() => {
@@ -40,11 +50,11 @@ export function VisitorCounter() {
   }, []);
 
   return (
-    <p className="min-h-4 text-xs text-white/55">
+    <p className={`min-h-4 text-xs ${TONES[tone].text} ${total === null ? "" : TONES[tone].loaded}`}>
       {total !== null && (
         <>
           Total Visitors:{" "}
-          <span className="font-semibold text-brand-gold">
+          <span className={`font-semibold ${TONES[tone].number}`}>
             {total.toLocaleString("en-IN")}
           </span>
         </>

@@ -6,6 +6,15 @@ import { Card } from "@/frontend/components/ui/card";
 import { Mail, Phone, MapPin, Clock } from "lucide-react";
 import { siteConfig } from "@/shared/site-config";
 
+// Links still waiting for the client's profile address ("#") are left out.
+const CONNECT_LINKS = [
+  { label: "Twitter/X", href: siteConfig.social.twitter },
+  { label: "Facebook", href: siteConfig.social.facebook },
+  { label: "YouTube", href: siteConfig.social.youtube },
+  { label: "Instagram", href: siteConfig.social.instagram },
+  { label: "LinkedIn", href: siteConfig.social.linkedin },
+];
+
 export const metadata: Metadata = {
   title: "Contact Us",
   description: "Get in touch with the South Asian Sociological Society.",
@@ -89,16 +98,18 @@ export default function ContactPage() {
                   Follow SASS on social media for the latest updates on
                   conferences, publications, and academic opportunities.
                 </p>
-                <div className="flex gap-4 mt-4">
-                  <a href={siteConfig.social.twitter} target="_blank" rel="noopener noreferrer" className="text-white/50 hover:text-brand-gold text-sm transition-colors">
-                    Twitter/X
-                  </a>
-                  <a href={siteConfig.social.youtube} target="_blank" rel="noopener noreferrer" className="text-white/50 hover:text-brand-gold text-sm transition-colors">
-                    YouTube
-                  </a>
-                  <a href={siteConfig.social.linkedin} target="_blank" rel="noopener noreferrer" className="text-white/50 hover:text-brand-gold text-sm transition-colors">
-                    LinkedIn
-                  </a>
+                <div className="flex flex-wrap gap-4 mt-4">
+                  {CONNECT_LINKS.filter(({ href }) => href !== "#").map(({ label, href }) => (
+                    <a
+                      key={label}
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-white/50 hover:text-brand-gold text-sm transition-colors"
+                    >
+                      {label}
+                    </a>
+                  ))}
                 </div>
               </Card>
             </div>

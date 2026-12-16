@@ -1,13 +1,14 @@
 "use client";
 
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Mail, Phone, MapPin, ArrowUpRight, Sparkles } from "lucide-react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
+import { ArrowRight, Check, ChevronUp, Copy, MapPin, Phone } from "lucide-react";
 import { Container } from "@/frontend/components/ui/container";
-import { ScrollAnimate } from "@/frontend/components/ui/scroll-animate";
 import { SocialIcon, type SocialNetwork } from "@/frontend/components/ui/social-icon";
 import { siteConfig } from "@/shared/site-config";
+import { Grain, Pushpin, TornEdge } from "./footer-art";
 import { VisitorCounter } from "./visitor-counter";
 
 const quickLinks = [
@@ -44,210 +45,353 @@ const socialLinks: { label: string; href: string; network: SocialNetwork }[] = [
   { label: "YouTube", href: siteConfig.social.youtube, network: "youtube" },
 ];
 
-function SocialLink({
-  label,
-  href,
-  network,
+const EASE = [0.25, 0.1, 0.25, 1] as const;
+
+// Fades each part up as the footer scrolls into view, unless the visitor
+// prefers less motion.
+function Reveal({
+  children,
+  delay = 0,
+  className,
 }: {
-  label: string;
-  href: string;
-  network: SocialNetwork;
+  children: ReactNode;
+  delay?: number;
+  className?: string;
 }) {
+  const still = useReducedMotion();
+  return (
+    <motion.div
+      className={className}
+      initial={still ? false : { opacity: 0, y: 18 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-40px" }}
+      transition={{ duration: 0.6, delay, ease: EASE }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+function SocialLink({ label, href, network }: { label: string; href: string; network: SocialNetwork }) {
   const hasProfile = href !== NO_PROFILE_YET;
 
   return (
-    <motion.a
+    <a
       href={href}
       aria-label={label}
       target={hasProfile ? "_blank" : undefined}
       rel={hasProfile ? "noopener noreferrer" : undefined}
       onClick={hasProfile ? undefined : (event) => event.preventDefault()}
-      whileHover={{ y: -2 }}
-      className="w-9 h-9 rounded-lg bg-white/5 flex items-center justify-center text-white/55 hover:text-brand-gold hover:bg-white/10 transition-colors duration-300"
+      className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors duration-300 ${
+        hasProfile ? "text-white hover:bg-white/10 hover:text-brand-gold" : "text-white/40"
+      }`}
     >
-      <SocialIcon network={network} className="w-4 h-4" />
-    </motion.a>
+      <SocialIcon network={network} className="h-4 w-4" />
+    </a>
+  );
+}
+
+function BackToTop() {
+  const still = useReducedMotion();
+  return (
+    <button
+      type="button"
+      aria-label="Back to top"
+      onClick={() => window.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" })}
+      className="flex h-9 w-9 items-center justify-center rounded-full text-white hover:bg-white/10 hover:text-brand-gold transition-colors duration-300"
+    >
+      <ChevronUp className="h-5 w-5" />
+    </button>
+  );
+}
+
+function CopyEmail() {
+  const [copied, setCopied] = useState(false);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(siteConfig.email);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Without clipboard access the address is still there to select.
+    }
+  };
+
+  return (
+    <div className="flex items-center gap-2">
+      <a href={`mailto:${siteConfig.email}`} className="text-sm text-white hover:text-brand-gold transition-colors">
+        {siteConfig.email}
+      </a>
+      <button
+        type="button"
+        onClick={copy}
+        // Named by the address, so it is never mistaken for a form's "Email" field.
+        aria-label={copied ? `Copied ${siteConfig.email}` : `Copy ${siteConfig.email}`}
+        className="flex h-8 w-8 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-brand-gold transition-colors"
+      >
+        {copied ? <Check className="h-4 w-4 text-brand-gold" /> : <Copy className="h-4 w-4" />}
+      </button>
+      <span aria-live="polite" className="sr-only">
+        {copied ? "Copied" : ""}
+      </span>
+    </div>
+  );
+}
+
+// The time at the society's office. Shown only in the browser, so the page the
+// server sends never disagrees with it.
+function IndiaClock() {
+  const [time, setTime] = useState<string | null>(null);
+
+  useEffect(() => {
+    const format = new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+    const tick = () => setTime(format.format(new Date()));
+    tick();
+    const timer = setInterval(tick, 15_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <p className="font-accent text-lg uppercase tracking-[0.2em] text-white/80 tabular-nums">
+      IST {time ?? "--:--"}
+    </p>
+  );
+}
+
+function LinkColumn({
+  title,
+  links,
+  cta,
+  align,
+}: {
+  title: string;
+  links: { label: string; href: string }[];
+  cta: { label: string; href: string };
+  align: "left" | "right";
+}) {
+  const right = align === "right";
+  return (
+    <div className={`text-center ${right ? "md:text-right" : "md:text-left"}`}>
+      <h3 className="font-accent text-lg uppercase tracking-[0.2em] text-brand-gold">{title}</h3>
+      <ul
+        className={`mt-3 grid justify-items-center gap-x-8 gap-y-2 ${
+          links.length > 4 ? "grid-cols-2 md:w-fit" : "grid-cols-1"
+        } ${right ? "md:ml-auto md:justify-items-end" : "md:justify-items-start"}`}
+      >
+        {links.map((link) => (
+          <li key={link.href}>
+            <Link href={link.href} className="text-sm text-white/85 hover:text-brand-gold transition-colors">
+              {link.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Link
+        href={cta.href}
+        className="mt-5 inline-block font-heading text-4xl font-bold tracking-tight text-white underline decoration-2 underline-offset-[6px] hover:text-brand-gold transition-colors lg:text-5xl"
+      >
+        {cta.label}
+      </Link>
+    </div>
   );
 }
 
 function CreditLink() {
   return (
-    <motion.a
+    <a
       href={siteConfig.credit.url}
       target="_blank"
       rel="noopener noreferrer"
-      whileHover={{ y: -2 }}
-      className="group/credit inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-brand-gold/25 bg-white/5 px-4 py-2 text-xs text-white/55 hover:border-brand-gold/60 hover:bg-white/10 transition-colors duration-300"
+      className="shrink-0 whitespace-nowrap text-xs text-ink-light hover:text-ink transition-colors duration-300"
     >
-      <Sparkles className="w-3.5 h-3.5 text-brand-gold" />
-      <span>
-        Designed and developed by{" "}
-        <span className="credit-shimmer font-semibold">
-          {siteConfig.credit.name}
-        </span>
+      Designed &amp; developed by{" "}
+      <span className="credit-shimmer credit-shimmer--ink font-semibold">
+        {siteConfig.credit.name}
       </span>
-      <ArrowUpRight className="w-3.5 h-3.5 text-brand-gold transition-transform duration-200 group-hover/credit:translate-x-0.5 group-hover/credit:-translate-y-0.5" />
-    </motion.a>
+    </a>
   );
 }
 
-function FooterLink({ href, children }: { href: string; children: React.ReactNode }) {
+function PaperSide({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
-    <Link
-      href={href}
-      className="group/link flex items-center gap-1 text-sm text-white/55 hover:text-white transition-all duration-300"
-    >
-      <span className="group-hover/link:translate-x-1 transition-transform duration-200">
-        {children}
-      </span>
-      <ArrowUpRight className="w-3 h-3 opacity-0 -translate-y-0.5 group-hover/link:opacity-100 group-hover/link:translate-y-0 transition-all duration-200" />
-    </Link>
+    <div className="flex flex-col items-center gap-2 text-center">
+      <span className="font-accent text-lg uppercase tracking-[0.2em] text-ink-light">{label}</span>
+      <span className="text-brand-dark-teal">{icon}</span>
+      <div className="text-sm leading-relaxed text-ink-light">{children}</div>
+    </div>
   );
 }
 
-export function Footer() {
+function Sheet() {
   return (
-    <footer className="bg-brand-dark-teal text-white relative overflow-hidden">
-      {/* Gold gradient accent line */}
-      <div className="h-1 bg-gradient-to-r from-brand-gold/60 via-brand-gold to-brand-gold/60" />
-
-      {/* Background decorations */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute -top-32 -right-32 w-64 h-64 rounded-full bg-brand-gold/[0.03] blur-3xl" />
-        <div className="absolute -bottom-32 -left-32 w-80 h-80 rounded-full bg-brand-teal/[0.08] blur-3xl" />
-      </div>
-
-      <Container className="py-16 relative z-10">
-        <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-4">
-          {/* About */}
-          <ScrollAnimate variant="fade-up" delay={0}>
-            <div>
-              <div className="flex items-center gap-3 mb-4">
-                <Image
-                  src="/images/logo.png"
-                  alt="SASS Logo"
-                  width={36}
-                  height={36}
-                  className="w-9 h-9 brightness-200"
-                />
-                <span className="text-lg font-bold font-heading">SASS</span>
-              </div>
-              <p className="text-sm text-white/55 leading-relaxed">
-                {siteConfig.tagline}. Advancing sociological research across South
-                Asia since 2025.
-              </p>
-              {/* Social Links */}
-              <div className="flex gap-3 mt-6">
-                {socialLinks.map((social) => (
-                  <SocialLink key={social.label} {...social} />
-                ))}
-              </div>
-            </div>
-          </ScrollAnimate>
-
-          {/* Quick Links */}
-          <ScrollAnimate variant="fade-up" delay={0.1}>
-            <div>
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-brand-gold mb-5">
-                Quick Links
-              </h3>
-              <ul className="space-y-3">
-                {quickLinks.map((link) => (
-                  <li key={link.href}>
-                    <FooterLink href={link.href}>{link.label}</FooterLink>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </ScrollAnimate>
-
-          {/* Resources */}
-          <ScrollAnimate variant="fade-up" delay={0.2}>
-            <div>
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-brand-gold mb-5">
-                Resources
-              </h3>
-              <ul className="space-y-3">
-                {resourceLinks.map((link) => (
-                  <li key={link.href}>
-                    <FooterLink href={link.href}>{link.label}</FooterLink>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </ScrollAnimate>
-
-          {/* Contact Info */}
-          <ScrollAnimate variant="fade-up" delay={0.3}>
-            <div>
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-brand-gold mb-5">
-                Contact
-              </h3>
-              <ul className="space-y-4">
-                <li className="flex gap-3 text-sm text-white/55 group">
-                  <div className="flex-shrink-0 mt-0.5 w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center group-hover:bg-brand-gold/20 transition-colors duration-300">
-                    <MapPin className="w-4 h-4 text-brand-gold" />
-                  </div>
-                  <span className="group-hover:text-white/75 transition-colors duration-200">
-                    {siteConfig.address}
-                  </span>
-                </li>
-                <li className="flex gap-3 text-sm text-white/55 group">
-                  <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center group-hover:bg-brand-gold/20 transition-colors duration-300">
-                    <Phone className="w-4 h-4 text-brand-gold" />
-                  </div>
-                  <a
-                    href={`tel:${siteConfig.phone}`}
-                    className="hover:text-white transition-colors duration-200 self-center"
-                  >
-                    {siteConfig.phone}
-                  </a>
-                </li>
-                <li className="flex gap-3 text-sm text-white/55 group">
-                  <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center group-hover:bg-brand-gold/20 transition-colors duration-300">
-                    <Mail className="w-4 h-4 text-brand-gold" />
-                  </div>
-                  <a
-                    href={`mailto:${siteConfig.email}`}
-                    className="hover:text-white transition-colors duration-200 break-all self-center"
-                  >
-                    {siteConfig.email}
-                  </a>
-                </li>
-              </ul>
-            </div>
-          </ScrollAnimate>
+    <Container className="relative z-10 pt-14 pb-10 md:pb-14 lg:pb-16">
+      <Reveal className="grid items-center gap-6 md:grid-cols-3">
+        <div className="flex items-center justify-center gap-1 md:justify-start">
+          <BackToTop />
+          <span className="mx-2 h-5 w-px bg-white/20" />
+          {socialLinks.map((social) => (
+            <SocialLink key={social.label} {...social} />
+          ))}
         </div>
-      </Container>
+        <Link href="/" className="flex items-center justify-center gap-3" aria-label="SASS home">
+          <Image src="/images/logo.png" alt="" width={40} height={40} className="h-10 w-10 brightness-200" />
+          <span className="font-heading text-3xl font-black tracking-tight text-white">SASS.</span>
+        </Link>
+        <div className="flex justify-center md:justify-end">
+          <CopyEmail />
+        </div>
+      </Reveal>
 
-      {/* Copyright */}
-      <div className="border-t border-white/10">
-        <Container className="py-6">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-5">
-            <div className="text-xs text-white/35 text-center md:text-left">
-              <p>
-                &copy; {new Date().getFullYear()} South Asian Sociological Society.
-                All rights reserved.
+      <Reveal delay={0.1} className="mt-10 grid gap-10 md:grid-cols-[1fr_auto_1fr] md:gap-8">
+        <div className="order-2 space-y-6 md:order-1">
+          <p className="hidden font-accent text-lg uppercase tracking-[0.2em] text-white/80 md:block">
+            Est. 2025
+          </p>
+          <LinkColumn title="Explore" links={quickLinks} cta={{ label: "join.", href: "/membership" }} align="left" />
+        </div>
+
+        <div className="order-1 flex flex-col items-center gap-4 text-center md:order-2">
+          <p className="text-sm text-white/85">{siteConfig.tagline}</p>
+          <Link
+            href="/membership"
+            className="group/join flex w-72 max-w-full items-center justify-between gap-6 rounded-full bg-white py-1.5 pl-6 pr-1.5 text-sm font-medium text-brand-dark-teal shadow-lg shadow-black/10 hover:shadow-xl transition-shadow"
+          >
+            Become a member
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-gold text-ink transition-transform group-hover/join:translate-x-0.5">
+              <ArrowRight className="h-4 w-4" />
+            </span>
+          </Link>
+          <p className="flex items-center gap-2 text-base text-white">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-gold opacity-60 motion-reduce:animate-none" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-brand-gold" />
+            </span>
+            Memberships open
+          </p>
+        </div>
+
+        <div className="order-3 space-y-6">
+          <div className="hidden justify-end md:flex">
+            <IndiaClock />
+          </div>
+          <LinkColumn
+            title="Resources"
+            links={resourceLinks}
+            cta={{ label: "contact.", href: "/contact" }}
+            align="right"
+          />
+        </div>
+      </Reveal>
+    </Container>
+  );
+}
+
+function Paper() {
+  const still = useReducedMotion();
+  const year = new Date().getFullYear();
+
+  return (
+    <div className="relative -mt-4 md:-mt-28 lg:-mt-40">
+      <Grain className="z-[1] opacity-[0.18] mix-blend-multiply" />
+      <motion.div
+        initial={still ? false : { opacity: 0, y: 40 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, margin: "-40px" }}
+        transition={{ duration: 0.8, ease: EASE }}
+      >
+        <TornEdge className="block h-[150px] w-full md:h-[220px] lg:h-[300px]" />
+      </motion.div>
+
+      <motion.div
+        className="absolute left-1/2 z-[2] top-[22px] w-16 -translate-x-1/2 md:top-[32px] md:w-20 lg:top-[44px] lg:w-24"
+        initial={still ? false : { opacity: 0, y: -70, rotate: -30 }}
+        whileInView={{ opacity: 1, y: 0, rotate: 0 }}
+        viewport={{ once: true }}
+        transition={{ type: "spring", stiffness: 140, damping: 11, delay: 0.35 }}
+      >
+        <Pushpin className="w-full" />
+      </motion.div>
+
+      {/* flow-root keeps the content's negative margin from pulling this
+          cream panel up over the torn edge. */}
+      <div className="relative flow-root bg-cream text-ink">
+        <Container className="relative z-[2] -mt-6 md:-mt-14 lg:-mt-32">
+          <div className="grid items-end gap-10 pb-10 md:grid-cols-[1fr_auto_1fr]">
+            <Reveal delay={0.3} className="order-2 md:order-1">
+              <PaperSide icon={<MapPin className="h-5 w-5" />} label="Visit">
+                <p className="mx-auto max-w-[16rem]">{siteConfig.address}</p>
+              </PaperSide>
+            </Reveal>
+
+            <Reveal delay={0.45} className="order-1 text-center md:order-2">
+              <p className="font-heading text-base text-ink-light">{siteConfig.name}</p>
+              <Link
+                href="/"
+                className="mt-2 inline-block border-b-[6px] border-ink pb-1 font-heading text-7xl font-black leading-none tracking-tighter text-ink sm:text-8xl lg:text-9xl"
+              >
+                SASS<span className="text-brand-dark-teal">.</span>
+              </Link>
+            </Reveal>
+
+            <Reveal delay={0.3} className="order-3 flex flex-col items-center gap-5">
+              <VisitorCounter tone="paper" />
+              <PaperSide icon={<Phone className="h-5 w-5" />} label="Call">
+                <a href={`tel:${siteConfig.phone.replace(/\s/g, "")}`} className="hover:text-brand-dark-teal">
+                  {siteConfig.phone}
+                </a>
+              </PaperSide>
+            </Reveal>
+          </div>
+
+          {/* Three equal-sided columns, so the middle line sits right under the
+              SASS wordmark. */}
+          <div className="grid items-center justify-items-center gap-5 border-t border-ink/10 py-6 lg:grid-cols-[1fr_auto_1fr]">
+            <div className="w-fit text-center text-xs text-ink-muted sm:text-left lg:justify-self-start">
+              <p className="sm:whitespace-nowrap">
+                &copy; {year} South Asian Sociological Society. All rights reserved.
               </p>
-              <div className="mt-2 flex flex-wrap justify-center md:justify-start gap-x-6 gap-y-2">
-                {policyLinks.map((link) => (
+              {/* From tablets up, exactly as wide as the line above: w-0 keeps the
+                  links from setting the width, min-w-full stretches them to it.
+                  On phones they simply wrap, centred. */}
+              <div className="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1.5 sm:grid sm:w-0 sm:min-w-full sm:grid-cols-2 sm:gap-x-0">
+                {policyLinks.map((link, index) => (
                   <Link
                     key={link.href}
                     href={link.href}
-                    className="hover:text-white/60 transition-colors duration-200"
+                    className={`sm:whitespace-nowrap hover:text-ink transition-colors ${
+                      index % 2 ? "justify-self-end" : "justify-self-start"
+                    }`}
                   >
                     {link.label}
                   </Link>
                 ))}
               </div>
             </div>
-            <div className="flex flex-col items-center gap-2 md:items-end">
-              <VisitorCounter />
+            <p className="font-accent text-base uppercase tracking-[0.25em] text-ink-muted">
+              Maharashtra · India
+            </p>
+            <div className="lg:justify-self-end">
               <CreditLink />
             </div>
           </div>
         </Container>
       </div>
+    </div>
+  );
+}
+
+export function Footer() {
+  return (
+    <footer className="relative overflow-hidden bg-brand-dark-teal text-white">
+      <Grain className="opacity-[0.16] mix-blend-overlay" />
+      <Sheet />
+      <Paper />
     </footer>
   );
 }
