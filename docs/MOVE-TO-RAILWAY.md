@@ -40,8 +40,11 @@ Email is the part to be careful with. Every mail record (the inbox for `info@`, 
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Same as Render |
 | `BETTER_AUTH_URL` | **For now** the Railway address from step 3, e.g. `https://sass-website-production.up.railway.app`. Sign-in only works on the address this names. |
 | `CLIENT_IP_HEADER` | `x-real-ip`. Railway's edge gives the visitor's address in this header. Part 2 checks a visitor cannot fake it. |
+| `RAILPACK_NODE_NPM_INSTALL` | `npm ci --include=dev`. Railpack runs `npm install` by default, which re-resolves peer dependencies and fails (vitest 5 against `@types/node` 20). `npm ci` installs exactly what `package-lock.json` says, as Render does. |
 
 Leave `WELCOME_EMAILS_ENABLED` unset.
+
+Railway reads `render.yaml` when the service is created. It copies `BETTER_AUTH_URL` and `EMAIL_FROM`, and it **generates new random values** for `BETTER_AUTH_SECRET`, `CRON_SECRET` and `RAZORPAY_WEBHOOK_SECRET`. Overwrite all three with Render's values. It also copies Render's build command; replace it with the one above.
 
 5. [ ] Deploy and wait for it to turn green. If it fails, the build or pre-deploy log names the problem, often a missing variable.
 6. [ ] Open `<railway address>/api/ping` (should say `ok`) and `<railway address>/api/health` (should say the database is reachable).
