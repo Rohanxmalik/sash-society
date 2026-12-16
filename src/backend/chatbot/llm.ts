@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { contextBlock, SYSTEM_PROMPT, type Turn } from "./answer";
+import { contextBlock, SYSTEM_PROMPT, toPlainText, type Turn } from "./answer";
 import type { SearchResult } from "./search";
 
 // Any provider with an OpenAI-style chat completions endpoint works. The default
@@ -66,5 +66,5 @@ export async function askLlm(
   });
   if (!response.ok) throw new Error(`Chat provider answered ${response.status}`);
   const reply = replySchema.parse(await response.json());
-  return reply.choices[0].message.content.trim();
+  return toPlainText(reply.choices[0].message.content).trim();
 }
