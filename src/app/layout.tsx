@@ -5,6 +5,7 @@ import { Header } from "@/frontend/components/layout/header";
 import { Footer } from "@/frontend/components/layout/footer";
 import { ScrollReveal } from "@/frontend/components/layout/scroll-reveal";
 import { Preloader } from "@/frontend/components/ui/preloader";
+import { ChatWidget } from "@/frontend/components/chatbot/chat-widget";
 
 const radioCanada = Radio_Canada({
   variable: "--font-body",
@@ -63,6 +64,7 @@ export default function RootLayout({
         <Header />
         <main className="flex-1">{children}</main>
         <Footer />
+        <ChatWidget />
         <ScrollReveal />
       </body>
     </html>

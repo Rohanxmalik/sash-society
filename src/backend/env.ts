@@ -45,6 +45,11 @@ const envSchema = z
     RAZORPAY_KEY_SECRET: optionalText,
     RAZORPAY_WEBHOOK_SECRET: optionalText,
     CRON_SECRET: optionalText,
+    // AI chat assistant, all optional: see src/backend/chatbot/llm.ts.
+    CHATBOT_API_KEY: optionalText,
+    CHATBOT_API_URL: optionalText,
+    CHATBOT_MODEL: optionalText,
+    CHATBOT_DAILY_LIMIT: optionalText,
     ADMIN_EMAILS: emailList,
     // Off until the client approves the welcome email and the site has moved
     // host. The send action checks this on the server.

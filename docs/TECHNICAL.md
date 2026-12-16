@@ -195,6 +195,14 @@ The homepage shows the number of active members from the database, read at most 
 
 Phone numbers are saved as one value such as `+91 98765 43210`; the forms split it into a country code list (South Asia first, from `src/shared/countries.ts`) and the number.
 
+### AI chat assistant
+The chat button on every page except `/admin` (`src/frontend/components/chatbot/chat-widget.tsx`) posts to `POST /api/chat`. `src/backend/chatbot/` answers in two steps, built so the API costs nothing:
+
+1. **Search** (`search.ts`): BM25 over `knowledge.ts`, which is built on each request from the site's own data (plans, events with live registration status, committees, contact details) plus written FAQs. No outside service is called.
+2. **Wording** (`llm.ts`): only if `CHATBOT_API_KEY` is set, the top passages go to OpenRouter's free models ($0 a message) by default, trying `google/gemma-4-31b-it:free`, then `z-ai/glm-5.3:free`, then `openrouter/free` within one request. `CHATBOT_MODEL` (comma-separated list) and `CHATBOT_API_URL` switch to any other OpenAI-style chat completions endpoint, such as Groq or Google Gemini. Free model names change: check openrouter.ai/models with the Free filter. The prompt allows answers only from those passages.
+
+Without a key, on any provider error or timeout (12 s), or after `CHATBOT_DAILY_LIMIT` AI calls in a day (default 45, under OpenRouter's 50 free requests a day; 1,000 a day after a one-time $10 credit purchase), it answers with the best passage itself, so it never stops working and never costs money. Greetings and questions the site cannot answer never reach the provider. Each visitor may send 8 messages a minute and 60 a day (in-memory limits, keyed by `CLIENT_IP_HEADER`). Messages are capped at 500 characters and the last 8 turns of history. It cannot see accounts, payments or the database. To teach it something new, add a FAQ entry in `knowledge.ts` and a search test in `search.test.ts`.
+
 ### Admin panel
 
 Access comes from the `ADMIN_EMAILS` variable, and there are no admin roles in the database. To add an admin, the person signs up normally and you add their email to the variable.
@@ -239,6 +247,9 @@ Past receipts keep their amount because the price and charge are copied to the `
 | `DATABASE_URL` | Always | Postgres connection |
 | `BETTER_AUTH_SECRET` | Always | Signs sessions. At least 32 characters. |
 | `BETTER_AUTH_URL` | Always | Public site address. Must be https in production. |
+| `CHATBOT_API_KEY` | Optional | Free OpenRouter key for the chat assistant. Blank: answers come straight from site content. |
+| `CHATBOT_API_URL`, `CHATBOT_MODEL` | Optional | Another OpenAI-style endpoint; models as a comma-separated list. |
+| `CHATBOT_DAILY_LIMIT` | Optional | AI calls a day before falling back to site-content answers. Default 45. |
 | `ADMIN_EMAILS` | Production | Comma-separated admin emails |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Production | Email sending |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` | Production | Payments |
