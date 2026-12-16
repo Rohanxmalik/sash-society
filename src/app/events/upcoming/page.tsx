@@ -53,14 +53,12 @@ export default function UpcomingEventsPage() {
 
               {/* CTA */}
               <div className="mt-12 flex flex-wrap gap-4">
-                <Button
-                  href={event.registrationUrl || "#"}
-                  variant="primary"
-                  size="lg"
-                >
-                  {event.registrationLabel ?? "Register for Conference"}
-                  <ArrowRight className="w-5 h-5" />
-                </Button>
+                {event.registrationUrl && (
+                  <Button href={event.registrationUrl} variant="primary" size="lg">
+                    {event.registrationLabel ?? "Register for Conference"}
+                    <ArrowRight className="w-5 h-5" />
+                  </Button>
+                )}
                 <Button href="/conferences" variant="outline" size="lg">
                   View All Conferences
                 </Button>

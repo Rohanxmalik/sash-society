@@ -97,9 +97,23 @@ describe("openOption", () => {
     expect(option?.amountMinor).toBe(200_000);
   });
 
+  test("takes no Mauritius registrations on the website from 15 December 2026", () => {
+    // Registration moved to the society's Google Form. 15 Dec 00:00 IST.
+    const closed = new Date("2026-12-14T18:30:00Z");
+
+    expect(openOption(event!, "online", closed)).toBeUndefined();
+    expect(openOption(event!, "offline", closed)).toBeUndefined();
+  });
+
   test("returns nothing for an option that does not exist", () => {
     expect(
       openOption(event!, "vip", new Date("2026-11-20T00:00:00Z"))
     ).toBeUndefined();
+  });
+});
+
+describe("register buttons", () => {
+  test("Mauritius 2027 shows no Register button", () => {
+    expect(event?.registrationUrl).toBeUndefined();
   });
 });

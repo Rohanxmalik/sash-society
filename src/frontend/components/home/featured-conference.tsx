@@ -102,10 +102,12 @@ export function FeaturedConference() {
               </div>
 
               <div className="mt-8 flex flex-wrap gap-4">
-                <Button href={event.registrationUrl || "#"} variant="primary">
-                  {event.registrationLabel ?? "Register Now"}
-                  <ArrowRight className="w-4 h-4" />
-                </Button>
+                {event.registrationUrl && (
+                  <Button href={event.registrationUrl} variant="primary">
+                    {event.registrationLabel ?? "Register Now"}
+                    <ArrowRight className="w-4 h-4" />
+                  </Button>
+                )}
                 <Button href="/events/upcoming" variant="ghost">
                   View Details
                 </Button>

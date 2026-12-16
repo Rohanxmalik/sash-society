@@ -2,7 +2,7 @@ import Link from "next/link";
 import {
   Award,
   BookOpen,
-  CalendarPlus,
+  CalendarDays,
   Images,
   Landmark,
   UserPlus,
@@ -16,7 +16,7 @@ import {
 } from "@/frontend/components/ui/scroll-animate";
 
 const links = [
-  { label: "Register for Mauritius 2027", href: "/events/mauritius-2027/register", icon: CalendarPlus },
+  { label: "Mauritius 2027 Conference", href: "/conferences/mauritius-2027", icon: CalendarDays },
   { label: "Become a Member", href: "/membership", icon: UserPlus },
   { label: "Members List", href: "/membership/members", icon: Users },
   { label: "Journal", href: "/journal", icon: BookOpen },

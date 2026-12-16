@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getSession } from "@/backend/auth/session";
 import { getDb } from "@/backend/db";
 import { findProfile } from "@/backend/profiles/repository";
@@ -37,6 +37,11 @@ export default async function EventRegistrationPage({
   if (!event?.registration) notFound();
 
   const now = new Date();
+  // Links shared before registration closed still lead somewhere useful.
+  if (!event.registration.options.some((option) => isOptionOpen(option, now))) {
+    redirect(`/conferences/${event.id}`);
+  }
+
   const session = await getSession();
   const options = event.registration.options.map((option) => ({
     id: option.id,

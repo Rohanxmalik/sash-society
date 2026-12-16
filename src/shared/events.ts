@@ -17,7 +17,6 @@ export const upcomingEvents: Event[] = [
     location: "Curepipe, Mauritius",
     format: "hybrid",
     status: "upcoming",
-    registrationUrl: "/events/mauritius-2027/register",
     image: "/images/events/mauritius-2027.svg",
     details: mauritius2027Details,
     registration: {
@@ -30,12 +29,15 @@ export const upcomingEvents: Event[] = [
           currency: "INR",
           closesAt: "2026-11-25T23:59:59+05:30",
         },
+        // The society takes the rest of the registrations through its own
+        // Google Form, so the website stopped on 15 Dec 2026. The brochure's
+        // closing date (20 Jan 2027) is in mauritius-2027.ts and still stands.
         {
           id: "online",
           label: "Online",
           amountMinor: 200_000,
           currency: "INR",
-          closesAt: "2027-01-20T23:59:59+05:30",
+          closesAt: "2026-12-14T23:59:59+05:30",
         },
       ],
     },

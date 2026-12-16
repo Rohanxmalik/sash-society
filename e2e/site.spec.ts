@@ -118,7 +118,7 @@ test.describe("homepage", () => {
     const links = page.getByRole("navigation", { name: "Quick links" });
 
     for (const name of [
-      "Register for Mauritius 2027",
+      "Mauritius 2027 Conference",
       "Become a Member",
       "Members List",
       "Journal",
