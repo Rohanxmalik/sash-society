@@ -1,5 +1,10 @@
-// Drawings for the footer: the torn edge of the teal sheet, the paper's grain
-// and the pushpin. Everything is drawn in SVG, so no image files are needed.
+"use client";
+
+// Drawings for the footer: the torn edge of the teal sheet and the paper's
+// grain, both in SVG, so no image files are needed. The pushpin is in
+// footer-pin.tsx; pulling it re-tears the edge.
+
+import { useEffect, useRef, useState } from "react";
 
 const WIDTH = 1440;
 const HEIGHT = 300;
@@ -32,21 +37,123 @@ function tearPoints(seed: number): [number, number][] {
   return points;
 }
 
-const POINTS = tearPoints(23);
-const EDGE = POINTS.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
-const PAPER = `${EDGE} L${WIDTH} ${HEIGHT} L0 ${HEIGHT} Z`;
+export const FIRST_TEAR = 23;
+
+type Flap = { x: number; y: number; wide: number; deep: number; lean: number };
+
+const edgeD = (points: [number, number][]) =>
+  points.map(([x, y], index) => `${index ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+const paperD = (edge: string) => `${edge} L${WIDTH} ${HEIGHT} L0 ${HEIGHT} Z`;
 
 // Corners of the sheet that curled over as it tore, showing its pale back.
-const FLAPS = [0.04, 0.21, 0.38, 0.66, 0.83, 0.97].map((share, index) => {
-  const x = share * WIDTH;
-  const y = archAt(x);
-  const wide = 38 + (index % 3) * 16;
-  const deep = 26 + (index % 2) * 22;
-  const lean = index % 2 ? 14 : -10;
-  return `M${(x - wide / 2).toFixed(1)} ${(y - 2).toFixed(1)} L${(x + wide / 2).toFixed(1)} ${(y + 3).toFixed(1)} L${(x + lean).toFixed(1)} ${(y + deep).toFixed(1)} Z`;
-});
+// The first tear keeps its original flaps; later tears vary them a little.
+function flapsFor(seed: number): Flap[] {
+  const random = seeded(seed * 7 + 1);
+  const vary = (amount: number) => (seed === FIRST_TEAR ? 0 : (random() - 0.5) * amount);
+  return [0.04, 0.21, 0.38, 0.66, 0.83, 0.97].map((share, index) => {
+    const x = share * WIDTH + vary(50);
+    return {
+      x,
+      y: archAt(x),
+      wide: 38 + (index % 3) * 16 + vary(20),
+      deep: 26 + (index % 2) * 22 + vary(24),
+      lean: (index % 2 ? 14 : -10) + vary(16),
+    };
+  });
+}
 
-export function TornEdge({ className }: { className?: string }) {
+// A flap drawn `open` of the way out: 0 is folded flat, 1 fully curled.
+function flapD({ x, y, wide, deep, lean }: Flap, open: number) {
+  const half = (wide / 2) * Math.min(1, 0.4 + open * 0.6);
+  return `M${(x - half).toFixed(1)} ${(y - 2).toFixed(1)} L${(x + half).toFixed(1)} ${(y + 3).toFixed(1)} L${(x + lean * open).toFixed(1)} ${(y + deep * open).toFixed(1)} Z`;
+}
+
+// A re-tear blends the old edge into the new one on a fine common grid, so
+// every point has a partner, then settles on the new edge's exact shape.
+const GRID = Array.from({ length: WIDTH / 6 + 1 }, (_, index) => index * 6);
+
+function onGrid(points: [number, number][]): number[] {
+  let at = 0;
+  return GRID.map((x) => {
+    while (at < points.length - 2 && points[at + 1][0] < x) at += 1;
+    const [x0, y0] = points[at];
+    const [x1, y1] = points[at + 1];
+    return x1 === x0 ? y0 : y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+  });
+}
+
+// Rips from the pin outwards: points near the middle move first.
+const LAG = GRID.map((x) => 0.04 + 0.4 * Math.abs((x - WIDTH / 2) / (WIDTH / 2)));
+
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
+const easeInOut = (value: number) => {
+  const t = clamp01(value);
+  return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+};
+// Overshoots a hair and settles, like paper springing back.
+const easeTear = (value: number) => {
+  const t = clamp01(value);
+  if (t === 0 || t === 1) return t;
+  return 1 + 1.9 * (t - 1) ** 3 + 0.9 * (t - 1) ** 2;
+};
+
+const RETEAR_MS = 1150;
+
+export function TornEdge({ seed = FIRST_TEAR, className }: { seed?: number; className?: string }) {
+  const paperRef = useRef<SVGPathElement>(null);
+  const clipRef = useRef<SVGPathElement>(null);
+  const shadowRef = useRef<SVGPathElement>(null);
+  const rimRef = useRef<SVGPathElement>(null);
+  const flapRefs = useRef<(SVGPathElement | null)[]>([]);
+  const shown = useRef({ seed, ys: onGrid(tearPoints(seed)), flaps: flapsFor(seed) });
+
+  const first = tearPoints(seed);
+  const [firstEdge] = useState(() => edgeD(first));
+  const [firstFlaps] = useState(() => flapsFor(seed).map((flap) => flapD(flap, 1)));
+
+  useEffect(() => {
+    if (seed === shown.current.seed) return;
+    const from = shown.current;
+    const points = tearPoints(seed);
+    const to = { seed, ys: onGrid(points), flaps: flapsFor(seed) };
+    shown.current = to;
+
+    const draw = (edge: string, flaps: Flap[], open: number) => {
+      paperRef.current?.setAttribute("d", paperD(edge));
+      clipRef.current?.setAttribute("d", paperD(edge));
+      shadowRef.current?.setAttribute("d", edge);
+      rimRef.current?.setAttribute("d", edge);
+      flaps.forEach((flap, index) => flapRefs.current[index]?.setAttribute("d", flapD(flap, open)));
+    };
+    const settle = () => draw(edgeD(points), to.flaps, 1);
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      settle();
+      return;
+    }
+
+    let frame = 0;
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = (now - start) / RETEAR_MS;
+      if (t >= 1) {
+        settle();
+        return;
+      }
+      const ys = GRID.map((_, index) => {
+        const a = from.ys[index];
+        return a + (to.ys[index] - a) * easeInOut((t - LAG[index] * 0.6) / 0.6);
+      });
+      const edge = edgeD(GRID.map((x, index) => [x, ys[index]]));
+      // The old flaps fold away, then the new ones curl out.
+      if (t < 0.45) draw(edge, from.flaps, 1 - easeInOut(t / 0.35));
+      else draw(edge, to.flaps, easeTear((t - 0.5) / 0.5));
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [seed]);
+
   return (
     <svg
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
@@ -63,15 +170,16 @@ export function TornEdge({ className }: { className?: string }) {
           <feGaussianBlur stdDeviation="5" />
         </filter>
         <clipPath id="footer-paper-clip">
-          <path d={PAPER} />
+          <path ref={clipRef} d={paperD(firstEdge)} />
         </clipPath>
       </defs>
 
-      <path d={PAPER} fill="var(--color-cream)" />
+      <path ref={paperRef} d={paperD(firstEdge)} fill="var(--color-cream)" />
       {/* The sheet's shadow falling on the paper just below the tear. */}
       <g clipPath="url(#footer-paper-clip)">
         <path
-          d={EDGE}
+          ref={shadowRef}
+          d={firstEdge}
           transform="translate(0 5)"
           fill="none"
           stroke="var(--color-ink)"
@@ -82,7 +190,8 @@ export function TornEdge({ className }: { className?: string }) {
       </g>
       {/* The torn fibres: the white core of the sheet along its edge. */}
       <path
-        d={EDGE}
+        ref={rimRef}
+        d={firstEdge}
         fill="none"
         stroke="#ffffff"
         strokeWidth="3.5"
@@ -91,52 +200,19 @@ export function TornEdge({ className }: { className?: string }) {
       />
       {/* On a phone the drawing is squeezed, and the flaps look like icicles. */}
       <g className="max-md:hidden">
-        {FLAPS.map((flap) => (
-          <path key={flap} d={flap} fill="url(#footer-flap)" stroke="#ffffff" strokeWidth="1" />
+        {firstFlaps.map((flap, index) => (
+          <path
+            key={index}
+            ref={(element) => {
+              flapRefs.current[index] = element;
+            }}
+            d={flap}
+            fill="url(#footer-flap)"
+            stroke="#ffffff"
+            strokeWidth="1"
+          />
         ))}
       </g>
-    </svg>
-  );
-}
-
-export function Pushpin({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 120 140" aria-hidden="true" className={className}>
-      <defs>
-        <radialGradient id="pin-head" cx="0.35" cy="0.3" r="0.8">
-          <stop offset="0" stopColor="var(--color-brand-gold-light)" />
-          <stop offset="0.45" stopColor="var(--color-brand-gold)" />
-          <stop offset="1" stopColor="var(--color-brand-gold-dark)" />
-        </radialGradient>
-        <linearGradient id="pin-body" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="var(--color-brand-gold-dark)" />
-          <stop offset="0.4" stopColor="var(--color-brand-gold)" />
-          <stop offset="1" stopColor="#b89000" />
-        </linearGradient>
-        <filter id="pin-shadow" x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="4" />
-        </filter>
-      </defs>
-      {/* Shadow cast down and to the left on the paper. */}
-      <path
-        d="M58 128 L14 112 Q8 108 16 106 L60 118 Z"
-        fill="var(--color-ink)"
-        opacity="0.28"
-        filter="url(#pin-shadow)"
-      />
-      {/* Needle */}
-      <path d="M59 92 L61 92 L60.4 130 L59.6 130 Z" fill="#9aa5ab" />
-      {/* Body: a waist between the head and the collar. */}
-      <path
-        d="M44 30 Q52 52 50 64 Q44 76 40 84 L80 84 Q76 76 70 64 Q68 52 76 30 Z"
-        fill="url(#pin-body)"
-      />
-      <ellipse cx="60" cy="86" rx="20" ry="6" fill="var(--color-brand-gold-dark)" />
-      <ellipse cx="60" cy="84" rx="20" ry="6" fill="url(#pin-head)" />
-      {/* Head */}
-      <ellipse cx="60" cy="30" rx="24" ry="9" fill="var(--color-brand-gold-dark)" />
-      <ellipse cx="60" cy="26" rx="24" ry="9" fill="url(#pin-head)" />
-      <ellipse cx="52" cy="23.5" rx="8" ry="2.6" fill="#ffffff" opacity="0.7" />
     </svg>
   );
 }

@@ -8,7 +8,8 @@ import { ArrowRight, Check, ChevronUp, Copy, MapPin, Phone } from "lucide-react"
 import { Container } from "@/frontend/components/ui/container";
 import { SocialIcon, type SocialNetwork } from "@/frontend/components/ui/social-icon";
 import { siteConfig } from "@/shared/site-config";
-import { Grain, Pushpin, TornEdge } from "./footer-art";
+import { FIRST_TEAR, Grain, TornEdge } from "./footer-art";
+import { FooterPin } from "./footer-pin";
 import { VisitorCounter } from "./visitor-counter";
 
 const quickLinks = [
@@ -83,7 +84,7 @@ function SocialLink({ label, href, network }: { label: string; href: string; net
       rel={hasProfile ? "noopener noreferrer" : undefined}
       onClick={hasProfile ? undefined : (event) => event.preventDefault()}
       className={`flex h-9 w-9 items-center justify-center rounded-full transition-colors duration-300 ${
-        hasProfile ? "text-white hover:bg-white/10 hover:text-brand-gold" : "text-white/40"
+        hasProfile ? "footer-icon-button text-white hover:bg-white/10 hover:text-brand-gold" : "text-white/40"
       }`}
     >
       <SocialIcon network={network} className="h-4 w-4" />
@@ -98,7 +99,7 @@ function BackToTop() {
       type="button"
       aria-label="Back to top"
       onClick={() => window.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" })}
-      className="flex h-9 w-9 items-center justify-center rounded-full text-white hover:bg-white/10 hover:text-brand-gold transition-colors duration-300"
+      className="footer-icon-button flex h-9 w-9 items-center justify-center rounded-full text-white hover:bg-white/10 hover:text-brand-gold transition-colors duration-300"
     >
       <ChevronUp className="h-5 w-5" />
     </button>
@@ -120,7 +121,7 @@ function CopyEmail() {
 
   return (
     <div className="flex items-center gap-2">
-      <a href={`mailto:${siteConfig.email}`} className="text-sm text-white hover:text-brand-gold transition-colors">
+      <a href={`mailto:${siteConfig.email}`} className="footer-underline text-sm text-white hover:text-brand-gold">
         {siteConfig.email}
       </a>
       <button
@@ -128,7 +129,7 @@ function CopyEmail() {
         onClick={copy}
         // Named by the address, so it is never mistaken for a form's "Email" field.
         aria-label={copied ? `Copied ${siteConfig.email}` : `Copy ${siteConfig.email}`}
-        className="flex h-8 w-8 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-brand-gold transition-colors"
+        className="footer-icon-button flex h-8 w-8 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-brand-gold transition-colors"
       >
         {copied ? <Check className="h-4 w-4 text-brand-gold" /> : <Copy className="h-4 w-4" />}
       </button>
@@ -157,9 +158,15 @@ function IndiaClock() {
     return () => clearInterval(timer);
   }, []);
 
+  const [hours, minutes] = (time ?? "--:--").split(":");
   return (
     <p className="font-accent text-lg uppercase tracking-[0.2em] text-white/80 tabular-nums">
-      IST {time ?? "--:--"}
+      IST {hours}
+      <span aria-hidden="true" className="footer-clock-colon">
+        :
+      </span>
+      <span className="sr-only">:</span>
+      {minutes}
     </p>
   );
 }
@@ -186,7 +193,12 @@ function LinkColumn({
       >
         {links.map((link) => (
           <li key={link.href}>
-            <Link href={link.href} className="text-sm text-white/85 hover:text-brand-gold transition-colors">
+            <Link
+              href={link.href}
+              className={`footer-nudge text-sm text-white/85 hover:text-brand-gold ${
+                right ? "footer-nudge--left" : ""
+              }`}
+            >
               {link.label}
             </Link>
           </li>
@@ -194,7 +206,7 @@ function LinkColumn({
       </ul>
       <Link
         href={cta.href}
-        className="mt-5 inline-block font-heading text-4xl font-bold tracking-tight text-white underline decoration-2 underline-offset-[6px] hover:text-brand-gold transition-colors lg:text-5xl"
+        className="footer-cta mt-5 inline-block font-heading text-4xl font-bold tracking-tight text-white hover:text-brand-gold lg:text-5xl"
       >
         {cta.label}
       </Link>
@@ -218,11 +230,14 @@ function CreditLink() {
   );
 }
 
+// On hover the label is underlined and the icon tips up, as in the inspiration.
 function PaperSide({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-2 text-center">
-      <span className="font-accent text-lg uppercase tracking-[0.2em] text-ink-light">{label}</span>
-      <span className="text-brand-dark-teal">{icon}</span>
+    <div className="group/side flex flex-col items-center gap-2 text-center">
+      <span className="footer-underline footer-side-label font-accent text-lg uppercase tracking-[0.2em] text-ink-light">
+        {label}
+      </span>
+      <span className="footer-side-icon text-brand-dark-teal">{icon}</span>
       <div className="text-sm leading-relaxed text-ink-light">{children}</div>
     </div>
   );
@@ -239,8 +254,14 @@ function Sheet() {
             <SocialLink key={social.label} {...social} />
           ))}
         </div>
-        <Link href="/" className="flex items-center justify-center gap-3" aria-label="SASS home">
-          <Image src="/images/logo.png" alt="" width={40} height={40} className="h-10 w-10 brightness-200" />
+        <Link href="/" className="footer-logo flex items-center justify-center gap-3" aria-label="SASS home">
+          <Image
+            src="/images/logo.png"
+            alt=""
+            width={40}
+            height={40}
+            className="footer-logo-mark h-10 w-10 brightness-200"
+          />
           <span className="font-heading text-3xl font-black tracking-tight text-white">SASS.</span>
         </Link>
         <div className="flex justify-center md:justify-end">
@@ -263,7 +284,7 @@ function Sheet() {
             className="group/join flex w-72 max-w-full items-center justify-between gap-6 rounded-full bg-white py-1.5 pl-6 pr-1.5 text-sm font-medium text-brand-dark-teal shadow-lg shadow-black/10 hover:shadow-xl transition-shadow"
           >
             Become a member
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-gold text-ink transition-transform group-hover/join:translate-x-0.5">
+            <span className="footer-knob flex h-9 w-9 items-center justify-center rounded-full bg-brand-gold text-ink">
               <ArrowRight className="h-4 w-4" />
             </span>
           </Link>
@@ -294,6 +315,8 @@ function Sheet() {
 
 function Paper() {
   const still = useReducedMotion();
+  // Each pull of the pin tears a new edge.
+  const [tear, setTear] = useState(FIRST_TEAR);
   const year = new Date().getFullYear();
 
   return (
@@ -305,18 +328,12 @@ function Paper() {
         viewport={{ once: true, margin: "-40px" }}
         transition={{ duration: 0.8, ease: EASE }}
       >
-        <TornEdge className="block h-[150px] w-full md:h-[220px] lg:h-[300px]" />
+        <TornEdge seed={tear} className="block h-[150px] w-full md:h-[220px] lg:h-[300px]" />
       </motion.div>
 
-      <motion.div
-        className="absolute left-1/2 z-[2] top-[22px] w-16 -translate-x-1/2 md:top-[32px] md:w-20 lg:top-[44px] lg:w-24"
-        initial={still ? false : { opacity: 0, y: -70, rotate: -30 }}
-        whileInView={{ opacity: 1, y: 0, rotate: 0 }}
-        viewport={{ once: true }}
-        transition={{ type: "spring", stiffness: 140, damping: 11, delay: 0.35 }}
-      >
-        <Pushpin className="w-full" />
-      </motion.div>
+      <div className="absolute left-1/2 z-20 top-[24px] w-9 -translate-x-1/2 md:top-[30px] md:w-12 lg:top-[40px] lg:w-[3.75rem]">
+        <FooterPin className="w-full" onPull={() => setTear((seed) => seed + 1)} />
+      </div>
 
       {/* flow-root keeps the content's negative margin from pulling this
           cream panel up over the torn edge. */}
@@ -325,7 +342,9 @@ function Paper() {
           <div className="grid items-end gap-10 pb-10 md:grid-cols-[1fr_auto_1fr]">
             <Reveal delay={0.3} className="order-2 md:order-1">
               <PaperSide icon={<MapPin className="h-5 w-5" />} label="Visit">
-                <p className="mx-auto max-w-[16rem]">{siteConfig.address}</p>
+                <Link href="/contact" className="mx-auto block max-w-[16rem] hover:text-brand-dark-teal transition-colors">
+                  {siteConfig.address}
+                </Link>
               </PaperSide>
             </Reveal>
 
@@ -333,7 +352,7 @@ function Paper() {
               <p className="font-heading text-base text-ink-light">{siteConfig.name}</p>
               <Link
                 href="/"
-                className="mt-2 inline-block border-b-[6px] border-ink pb-1 font-heading text-7xl font-black leading-none tracking-tighter text-ink sm:text-8xl lg:text-9xl"
+                className="footer-wordmark mt-2 font-heading text-7xl font-black leading-none tracking-tighter text-ink sm:text-8xl lg:text-9xl"
               >
                 SASS<span className="text-brand-dark-teal">.</span>
               </Link>
@@ -342,9 +361,16 @@ function Paper() {
             <Reveal delay={0.3} className="order-3 flex flex-col items-center gap-5">
               <VisitorCounter tone="paper" />
               <PaperSide icon={<Phone className="h-5 w-5" />} label="Call">
-                <a href={`tel:${siteConfig.phone.replace(/\s/g, "")}`} className="hover:text-brand-dark-teal">
-                  {siteConfig.phone}
-                </a>
+                {siteConfig.phones.map((phone) => (
+                  <span key={phone} className="block">
+                    <a
+                      href={`tel:${phone.replace(/\s/g, "")}`}
+                      className="footer-underline hover:text-brand-dark-teal"
+                    >
+                      {phone}
+                    </a>
+                  </span>
+                ))}
               </PaperSide>
             </Reveal>
           </div>
@@ -364,7 +390,7 @@ function Paper() {
                   <Link
                     key={link.href}
                     href={link.href}
-                    className={`sm:whitespace-nowrap hover:text-ink transition-colors ${
+                    className={`footer-underline sm:whitespace-nowrap hover:text-ink ${
                       index % 2 ? "justify-self-end" : "justify-self-start"
                     }`}
                   >

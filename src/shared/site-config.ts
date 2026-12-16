@@ -9,6 +9,8 @@ export const siteConfig = {
   address:
     "H NO-2, Sec-K, Near Rashtrawadi Bhavan, Cidco, N-11, Aurangabad, Maharashtra – 431001",
   phone: "+91 9415688058",
+  // Every number shown under "Call" in the footer.
+  phones: ["+91 9415688058", "+91 80877 88689"],
   email: "info@sass-socio.org",
   // "#" is a placeholder until the client sends the profile link.
   social: {

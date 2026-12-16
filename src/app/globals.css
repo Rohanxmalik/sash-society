@@ -163,3 +163,249 @@ html {
     scroll-behavior: auto !important;
   }
 }
+
+/* The footer's 3D pushpin (footer-pin.tsx). Adapted from "Pushpin Tear
+   Footer" by Kedhareswer Naidu on 21st.dev, MIT licence. */
+.footer-pin {
+  --tilt: 0deg;
+  --pin-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  position: relative;
+  display: block;
+  aspect-ratio: 1 / 2;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.footer-pin:focus-visible {
+  outline: 2px solid var(--color-brand-dark-teal);
+  outline-offset: 6px;
+  border-radius: 6px;
+}
+.footer-pin:not(.is-dropped) {
+  opacity: 0;
+}
+.footer-pin-tilt,
+.footer-pin-drop,
+.footer-pin-body {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 100%;
+}
+.footer-pin-tilt {
+  transform: rotate(calc(5deg + var(--tilt)));
+  transition: transform 0.7s var(--pin-ease);
+}
+.footer-pin-body {
+  transition: transform 0.32s var(--pin-ease);
+}
+.footer-pin svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.footer-pin-shadow {
+  position: absolute;
+  right: 50%;
+  bottom: -0.5%;
+  width: 150%;
+  height: 24%;
+  transform-origin: 100% 50%;
+  transform: rotate(16deg);
+  transition: transform 0.45s var(--pin-ease), opacity 0.45s;
+  pointer-events: none;
+}
+.footer-pin-shadow::before,
+.footer-pin-shadow::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  border-radius: 50%;
+  transform: translateY(-50%);
+}
+.footer-pin-shadow::before {
+  right: 0;
+  width: 100%;
+  height: 24%;
+  background: linear-gradient(90deg, transparent, rgba(9, 30, 36, 0.26) 60%, rgba(9, 30, 36, 0.42));
+  filter: blur(2px);
+}
+.footer-pin-shadow::after {
+  left: -6%;
+  width: 60%;
+  height: 100%;
+  background: radial-gradient(closest-side, rgba(9, 30, 36, 0.22), transparent);
+  filter: blur(3px);
+}
+.footer-pin.is-dropped .footer-pin-drop {
+  animation: footer-pin-drop 0.62s cubic-bezier(0.5, 0, 0.75, 0) both;
+}
+.footer-pin.is-dropped .footer-pin-shadow {
+  animation: footer-pin-shade 0.62s cubic-bezier(0.5, 0, 0.75, 0) both;
+}
+.footer-pin:hover .footer-pin-body {
+  transform: translateY(-3%);
+}
+.footer-pin:hover .footer-pin-shadow {
+  transform: rotate(16deg) translateX(-5%) scaleX(1.06);
+}
+.footer-pin[data-pin="lift"] .footer-pin-body {
+  transform: translateY(-22%) rotate(-10deg);
+  transition-duration: 0.3s;
+}
+.footer-pin[data-pin="lift"] .footer-pin-shadow {
+  transform: rotate(16deg) translateX(-26%) scale(1.25);
+  opacity: 0.55;
+}
+.footer-pin[data-pin="stab"] .footer-pin-body {
+  animation: footer-pin-stab 0.42s cubic-bezier(0.55, 0, 0.8, 0.2) both;
+}
+@keyframes footer-pin-stab {
+  0% {
+    transform: translateY(-22%) rotate(-10deg);
+  }
+  70% {
+    transform: translateY(1.5%) rotate(1deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes footer-pin-drop {
+  0% {
+    transform: translateY(-240%) rotate(-28deg) scale(1.5);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  80% {
+    transform: translateY(0) rotate(3deg) scale(1);
+  }
+  90% {
+    transform: scale(1.04, 0.95);
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes footer-pin-shade {
+  0% {
+    transform: rotate(16deg) translateX(-60%) scale(2.4);
+    opacity: 0;
+  }
+  80%,
+  100% {
+    transform: rotate(16deg);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .footer-pin:not(.is-dropped) {
+    opacity: 1;
+  }
+  .footer-pin *,
+  .footer-pin *::before,
+  .footer-pin *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Footer hover touches, after "Pushpin Tear Footer" (21st.dev, MIT). Movement
+   only for visitors who have not asked for less motion. */
+.footer-underline {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  background-size: 0 1px;
+  transition: background-size 0.4s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s;
+}
+.footer-underline:hover,
+.group\/side:hover .footer-side-label {
+  background-size: 100% 1px;
+}
+.footer-cta {
+  text-decoration-line: underline;
+  text-decoration-thickness: max(2px, 0.04em);
+  text-underline-offset: 0.12em;
+  transition: text-underline-offset 0.35s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s;
+}
+.footer-cta:hover {
+  text-underline-offset: 0.22em;
+}
+.footer-wordmark {
+  position: relative;
+  display: inline-block;
+  padding-bottom: 0.25rem;
+}
+.footer-wordmark::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  background: currentColor;
+  transition: height 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.footer-wordmark:hover::after {
+  height: 11px;
+}
+.footer-clock-colon {
+  animation: footer-blink 2s steps(1) infinite;
+}
+@keyframes footer-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .footer-icon-button {
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s, color 0.25s;
+  }
+  .footer-icon-button:hover {
+    transform: translateY(-2px);
+  }
+  .footer-icon-button:active {
+    transform: scale(0.9);
+  }
+  .footer-nudge {
+    display: inline-block;
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s;
+  }
+  .footer-nudge:hover {
+    transform: translateX(4px);
+  }
+  .footer-nudge--left:hover {
+    transform: translateX(-4px);
+  }
+  .footer-knob {
+    transition: transform 0.45s cubic-bezier(0.5, 1.7, 0.4, 1);
+  }
+  .group\/join:hover .footer-knob {
+    transform: translateX(2px) scale(1.06);
+  }
+  .footer-side-icon {
+    transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .group\/side:hover .footer-side-icon {
+    transform: translateY(-2px) rotate(-8deg);
+  }
+  .footer-logo-mark {
+    transition: transform 0.6s cubic-bezier(0.5, 1.8, 0.4, 1);
+  }
+  .footer-logo:hover .footer-logo-mark {
+    transform: translateY(-3px) scale(1.12);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .footer-clock-colon {
+    animation: none;
+  }
+}
