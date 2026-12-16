@@ -120,6 +120,22 @@ describe("chat handler: free AI provider", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
+  it("skips the retry when too little of the time budget is left", async () => {
+    let clock = 1_000_000;
+    const now = vi.spyOn(Date, "now").mockImplementation(() => clock);
+    const fetchImpl = vi.fn().mockImplementation(async () => {
+      clock += 16_000; // a slow first model
+      return emptyReply("google/gemma-4-31b-it:free");
+    });
+    try {
+      const { body } = await read(await handler({ env, fetchImpl })(post({ message: "student fee?" })));
+      expect(body.data.mode).toBe("local");
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it("does not retry a single configured model that replies with no text", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(emptyReply("llama-x"));
     const custom = { ...env, CHATBOT_API_URL: "https://api.groq.com/openai/v1/chat/completions", CHATBOT_MODEL: "llama-x" };

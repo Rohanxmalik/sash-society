@@ -10,7 +10,9 @@ export const DEFAULT_API_URL = "https://openrouter.ai/api/v1/chat/completions";
 export const DEFAULT_MODELS = ["google/gemma-4-31b-it:free", "z-ai/glm-5.3:free", "openrouter/free"];
 export const DEFAULT_DAILY_LIMIT = 45;
 const SITE_URL = "https://sass-socio.org";
-const TIMEOUT_MS = 12_000;
+// One budget per question: free models can be slow, but visitors should not wait long.
+const TOTAL_TIMEOUT_MS = 20_000;
+const MIN_RETRY_MS = 5_000;
 const MAX_OUTPUT_TOKENS = 1500;
 
 export type LlmConfig = { apiKey: string; apiUrl: string; models: string[]; dailyLimit: number };
@@ -45,7 +47,8 @@ async function requestOnce(
   config: LlmConfig,
   models: string[],
   messages: Message[],
-  fetchImpl: typeof fetch
+  fetchImpl: typeof fetch,
+  timeoutMs: number
 ): Promise<Attempt> {
   const openRouter = new URL(config.apiUrl).hostname.endsWith("openrouter.ai");
   const [model, ...fallbacks] = models;
@@ -57,7 +60,7 @@ async function requestOnce(
       // OpenRouter's optional app attribution headers.
       ...(openRouter ? { "http-referer": SITE_URL, "x-title": "SASS Assistant" } : {}),
     },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
     body: JSON.stringify({
       model,
       ...(openRouter && fallbacks.length > 0 ? { models } : {}),
@@ -92,11 +95,13 @@ export async function askLlm(
     ...history,
     { role: "user", content: question },
   ];
-  const first = await requestOnce(config, config.models, messages, fetchImpl);
+  const deadline = Date.now() + TOTAL_TIMEOUT_MS;
+  const first = await requestOnce(config, config.models, messages, fetchImpl, TOTAL_TIMEOUT_MS);
   if (first.text) return first.text;
   const rest = modelsAfter(config.models, first.model);
-  if (rest.length > 0) {
-    const second = await requestOnce(config, rest, messages, fetchImpl);
+  const left = deadline - Date.now();
+  if (rest.length > 0 && left >= MIN_RETRY_MS) {
+    const second = await requestOnce(config, rest, messages, fetchImpl, left);
     if (second.text) return second.text;
   }
   throw new Error(`Chat provider sent no text (model ${first.model ?? "unknown"}, finish ${first.finish ?? "unknown"})`);
