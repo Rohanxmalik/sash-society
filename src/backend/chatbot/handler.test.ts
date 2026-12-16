@@ -13,6 +13,12 @@ const post = (body: unknown, ip = "203.0.113.7") =>
 const aiReply = (content: string) =>
   new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
 
+// What a reasoning model sends when it spends its whole budget thinking.
+const emptyReply = (model: string) =>
+  new Response(JSON.stringify({ model, choices: [{ finish_reason: "length", message: { content: null } }] }), {
+    status: 200,
+  });
+
 const handler = (options: Partial<ChatHandlerOptions> = {}) =>
   createChatHandler({ env: {}, now: NOW, fetchImpl: vi.fn(), ...options });
 
@@ -83,6 +89,44 @@ describe("chat handler: free AI provider", () => {
     expect(sent.model).toBe("llama-x");
     expect(sent.models).toBeUndefined();
     expect(init.headers["x-title"]).toBeUndefined();
+  });
+
+  it("asks OpenRouter models to keep their hidden reasoning short", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(aiReply("ok"));
+    await handler({ env, fetchImpl })(post({ message: "student fee?" }));
+    const sent = JSON.parse(fetchImpl.mock.calls[0][1].body);
+    expect(sent.reasoning).toEqual({ effort: "low", exclude: true });
+    expect(sent.max_tokens).toBeGreaterThanOrEqual(1500);
+  });
+
+  it("tries the next free model when one replies with no text", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(emptyReply("google/gemma-4-31b-it:free"))
+      .mockResolvedValueOnce(aiReply("Student membership is ₹500 a year."));
+    const { body } = await read(await handler({ env, fetchImpl })(post({ message: "student fee?" })));
+
+    expect(body.data).toMatchObject({ mode: "ai", answer: "Student membership is ₹500 a year." });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    const retry = JSON.parse(fetchImpl.mock.calls[1][1].body);
+    expect(retry.model).toBe("z-ai/glm-5.3:free");
+    expect(retry.models).toEqual(["z-ai/glm-5.3:free", "openrouter/free"]);
+  });
+
+  it("answers from site content when every model replies with no text", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(emptyReply("z-ai/glm-5.3"));
+    const { body } = await read(await handler({ env, fetchImpl })(post({ message: "student fee?" })));
+    expect(body.data.mode).toBe("local");
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry a single configured model that replies with no text", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(emptyReply("llama-x"));
+    const custom = { ...env, CHATBOT_API_URL: "https://api.groq.com/openai/v1/chat/completions", CHATBOT_MODEL: "llama-x" };
+    const { body } = await read(await handler({ env: custom, fetchImpl })(post({ message: "student fee?" })));
+    expect(body.data.mode).toBe("local");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetchImpl.mock.calls[0][1].body).reasoning).toBeUndefined();
   });
 
   it("falls back to its own answer when the provider fails", async () => {

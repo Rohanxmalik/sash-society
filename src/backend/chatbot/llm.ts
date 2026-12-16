@@ -11,7 +11,7 @@ export const DEFAULT_MODELS = ["google/gemma-4-31b-it:free", "z-ai/glm-5.3:free"
 export const DEFAULT_DAILY_LIMIT = 45;
 const SITE_URL = "https://sass-socio.org";
 const TIMEOUT_MS = 12_000;
-const MAX_OUTPUT_TOKENS = 600;
+const MAX_OUTPUT_TOKENS = 1500;
 
 export type LlmConfig = { apiKey: string; apiUrl: string; models: string[]; dailyLimit: number };
 
@@ -30,19 +30,25 @@ export function llmConfig(env: Record<string, string | undefined>): LlmConfig | 
   };
 }
 
+// Content is null when a reasoning model spends its whole budget thinking.
 const replySchema = z.object({
-  choices: z.array(z.object({ message: z.object({ content: z.string().min(1) }) })).min(1),
+  model: z.string().optional(),
+  choices: z
+    .array(z.object({ finish_reason: z.string().nullish(), message: z.object({ content: z.string().nullish() }) }))
+    .min(1),
 });
 
-export async function askLlm(
+type Message = { role: "system" | "user" | "assistant"; content: string };
+type Attempt = { text: string; model?: string; finish?: string | null };
+
+async function requestOnce(
   config: LlmConfig,
-  question: string,
-  history: Turn[],
-  results: SearchResult[],
+  models: string[],
+  messages: Message[],
   fetchImpl: typeof fetch
-): Promise<string> {
+): Promise<Attempt> {
   const openRouter = new URL(config.apiUrl).hostname.endsWith("openrouter.ai");
-  const [model, ...fallbacks] = config.models;
+  const [model, ...fallbacks] = models;
   const response = await fetchImpl(config.apiUrl, {
     method: "POST",
     headers: {
@@ -54,17 +60,44 @@ export async function askLlm(
     signal: AbortSignal.timeout(TIMEOUT_MS),
     body: JSON.stringify({
       model,
-      ...(openRouter && fallbacks.length > 0 ? { models: config.models } : {}),
+      ...(openRouter && fallbacks.length > 0 ? { models } : {}),
+      // Keep hidden reasoning short so the answer fits; models without it ignore this.
+      ...(openRouter ? { reasoning: { effort: "low", exclude: true } } : {}),
       temperature: 0.2,
       max_tokens: MAX_OUTPUT_TOKENS,
-      messages: [
-        { role: "system", content: `${SYSTEM_PROMPT}\n\nCONTEXT:\n${contextBlock(results)}` },
-        ...history,
-        { role: "user", content: question },
-      ],
+      messages,
     }),
   });
   if (!response.ok) throw new Error(`Chat provider answered ${response.status}`);
   const reply = replySchema.parse(await response.json());
-  return toPlainText(reply.choices[0].message.content).trim();
+  const [choice] = reply.choices;
+  return { text: toPlainText(choice.message.content ?? "").trim(), model: reply.model, finish: choice.finish_reason };
+}
+
+// The models after the one that just sent no text (OpenRouter may drop ":free").
+function modelsAfter(models: string[], used: string | undefined): string[] {
+  const index = used ? models.findIndex((model) => model === used || model.replace(/:free$/, "") === used) : -1;
+  return models.slice(index >= 0 ? index + 1 : 1);
+}
+
+export async function askLlm(
+  config: LlmConfig,
+  question: string,
+  history: Turn[],
+  results: SearchResult[],
+  fetchImpl: typeof fetch
+): Promise<string> {
+  const messages: Message[] = [
+    { role: "system", content: `${SYSTEM_PROMPT}\n\nCONTEXT:\n${contextBlock(results)}` },
+    ...history,
+    { role: "user", content: question },
+  ];
+  const first = await requestOnce(config, config.models, messages, fetchImpl);
+  if (first.text) return first.text;
+  const rest = modelsAfter(config.models, first.model);
+  if (rest.length > 0) {
+    const second = await requestOnce(config, rest, messages, fetchImpl);
+    if (second.text) return second.text;
+  }
+  throw new Error(`Chat provider sent no text (model ${first.model ?? "unknown"}, finish ${first.finish ?? "unknown"})`);
 }
