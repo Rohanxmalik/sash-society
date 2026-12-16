@@ -38,7 +38,7 @@ export interface Gateway {
     amountMinor: number,
     currency: string
   ): Promise<void>;
-  refundPayment(paymentId: string): Promise<void>;
+  refundPayment(paymentId: string, amountMinor: number): Promise<void>;
   isValidSignature(response: CheckoutResponse): boolean;
   // Only the fake gateway has this. It stands in for the Razorpay popup.
   checkoutResponse?(order: OrderSummary): CheckoutResponse;

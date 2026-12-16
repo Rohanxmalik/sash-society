@@ -1,4 +1,5 @@
 import { index, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import type { TaxRegime } from "@/shared/gst";
 import { user } from "./auth";
 import { eventRegistrations } from "./events";
 import { memberships } from "./memberships";
@@ -15,7 +16,16 @@ export const payments = pgTable(
     purpose: text("purpose").$type<PaymentPurpose>().notNull(),
     status: text("status").$type<PaymentStatus>().notNull(),
     description: text("description").notNull(),
+    // The total charged, including chargeMinor.
     amountMinor: integer("amount_minor").notNull(),
+    // Added to cover Razorpay's fee and GST (payment-charges.ts). Not refunded.
+    chargeMinor: integer("charge_minor").notNull().default(0),
+    // GST on the fee and the charge, once the society is GST-registered.
+    gstMinor: integer("gst_minor").notNull().default(0),
+    // intra (CGST + SGST), inter (IGST) or export. Null when no GST applied.
+    taxRegime: text("tax_regime").$type<TaxRegime>(),
+    // An organisation's own GSTIN, printed on its tax invoice.
+    buyerGstin: text("buyer_gstin"),
     currency: text("currency").notNull(),
     userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
     planSlug: text("plan_slug"),

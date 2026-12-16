@@ -106,10 +106,27 @@ Normal password sign-up is turned off (`disableSignUp`). An account can only com
 
 1. `/membership` lists plans from `src/shared/plans.ts`. A signed-out visitor goes to `/signup?next=/membership?plan=<slug>` and comes back with that plan marked.
 2. `JoinDialog` takes the eligibility tick-box and, for organisations, the organisation name.
-3. `startMembershipCheckoutAction` creates a Razorpay order for the price in `plans.ts`, and a `payments` row with status `created`. The browser never sends a price.
+3. `startMembershipCheckoutAction` creates a Razorpay order for the price in `plans.ts` plus the payment charge, and a `payments` row with status `created`. The browser never sends a price.
 4. Razorpay Checkout opens. On success it returns a signed response.
 5. `confirmPaymentAction` checks the signature against our stored order id, then calls `fulfilPayment`.
 6. The browser plays the `Celebration` overlay and goes to the home page.
+
+### Payment charges
+
+The member pays exactly what Razorpay keeps, so the society receives exactly the fee. `withPaymentCharge` in `src/shared/payment-charges.ts` finds the smallest total, to the paisa, that still leaves the whole fee after Razorpay's cut (`razorpayCut`: 2% for Indian methods, 3% for international cards, plus 18% GST on that fee, each rounded up to the paisa because Razorpay does not document its rounding), e.g. INR 1,000 becomes INR 1,024.18. The rate was checked on 16 Dec 2026 against a past website payment (INR 10,000 by UPI: fee INR 200 + INR 36 GST). The Razorpay QR code costs this account more (2.2% to 2.25%), but only website payments use this charge. `payments.amount_minor` holds the total charged and `payments.charge_minor` the charge, so the receipt prints both lines. Rejecting an application refunds `amount_minor - charge_minor`; the charge is kept because Razorpay keeps its fee. The admin "Fees Collected" figure leaves the charges out. Rarer premium methods (EMI, corporate cards) may cost more, and the society covers that difference. If Razorpay changes its rates, change `RAZORPAY_FEE_BASIS_POINTS`.
+
+### GST
+
+SASS is not GST-registered (confirmed 16 Dec 2026), so this stays off. It is kept ready in case the society registers later. Off until `society.gstin` is set in `src/shared/client-config.ts`. Once set, `priceFor` in `src/shared/gst.ts` adds 18% GST on the fee plus the payment charge, since both are paid to the society for the same supply. The society claims back the GST on Razorpay's own fee as input tax credit, so the payment charge only covers Razorpay's 2%.
+
+- **Place of supply.** Members give no address, so it is the society's state (Maharashtra, 27): CGST 9% + SGST 9%. An organisation plan can enter its GSTIN; if that is another state, it is IGST 18%, and the GSTIN is printed on its invoice.
+- **Dollar payments** come from members abroad and are treated as exports of services under a Letter of Undertaking (`gst.exportUnderLut`): no GST. Set it to `false` to charge IGST on them instead.
+- **Invoices.** A taxed payment is numbered `SASS/26-27/0001` (GST allows 16 characters, restarting each April) and its PDF is titled Tax Invoice, with the SAC code (`gst.sacMembership`, `gst.sacEvent`), taxable value, the tax lines, place of supply and "reverse charge: No".
+- **Refunds.** Rejecting an application refunds the fee and the GST on it; the payment charge and its GST are kept. The accountant must issue a GST credit note for each refund; the admin is reminded.
+- **Reports.** "Fees Collected" leaves out charges and GST. `/api/admin/export/payments` has fee, charge, taxable value, CGST, SGST, IGST, place of supply and buyer GSTIN for the GST returns.
+- `payments.gst_minor`, `tax_regime` (`intra`, `inter`, `export`) and `buyer_gstin` record what was charged, so later setting changes never alter an old invoice.
+
+To confirm with the society's accountant: that membership and conference fees are taxable at 18%; the SAC codes; that a LUT is filed for the year (or set `exportUnderLut` to `false`); how credit notes for refunds are raised; and, for conference registrations, whether the place of supply should be where the event is held rather than the society's state (the code uses the society's state for now).
 
 `fulfilPayment` is the only code that marks anything paid. In one transaction it claims the row with `UPDATE ... WHERE status = 'created'`, gives out a receipt number, and creates the membership or confirms the registration. Only one caller can win that update, so the browser and the webhook can both arrive safely. If a payment cannot be applied, such as a second payment from someone who is already a member, it stays recorded as paid with a note asking an admin to refund it.
 
@@ -120,7 +137,7 @@ The emails go out after the transaction commits. If one fails, `emailSentAt` sta
 Life Abroad and Ordinary plans go to `pending_approval` after payment, with a receipt but no certificate or member number. In `/admin/members/<id>`:
 
 - **Approve** gives the member number and dates and emails the certificate.
-- **Reject and Refund** refunds through Razorpay and emails the person. If the refund call fails, the admin is told to refund from the Razorpay dashboard.
+- **Reject and Refund** refunds the membership fee (not the payment charge) through Razorpay and emails the person. If the refund call fails, the admin is told to refund from the Razorpay dashboard.
 
 ### Event registration
 
@@ -201,7 +218,7 @@ CSV exports have a BOM so Excel reads Indian names correctly, and formula-like c
 | Scroll animation | `src/frontend/components/layout/scroll-reveal.tsx` runs on every page from the root layout. Anything using `ScrollAnimate`, or marked `data-scroll-animated`, is left alone. |
 | Who is an admin | `ADMIN_EMAILS` on Render |
 
-Past receipts keep their amount because the price is copied to the `payments` row at the time of payment.
+Past receipts keep their amount because the price and charge are copied to the `payments` row at the time of payment.
 
 ## Environment variables
 
@@ -263,4 +280,4 @@ Without Razorpay keys, the Pay button succeeds at once through the fake gateway.
 | Resend Free | Free up to 3,000 emails a month and 100 a day |
 | GitHub Actions | Free within the plan's minutes |
 | Domain | About $10 to $15 a year |
-| Razorpay | 2% plus GST per domestic payment, up to 3% plus GST international. No setup fee. |
+| Razorpay | 2% plus GST per domestic payment, up to 3% plus GST international. No setup fee. Paid by the member through the payment charge. |

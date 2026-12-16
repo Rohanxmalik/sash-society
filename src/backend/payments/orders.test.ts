@@ -6,6 +6,7 @@ import {
   addMember,
   createHarness,
   NOW,
+  TEST_GST,
   type Harness,
 } from "@/backend/test/harness";
 import { createEventOrder, createMembershipOrder } from "./orders";
@@ -40,22 +41,78 @@ describe("createMembershipOrder", () => {
 
   const CHECKOUT = { planSlug: "student", declarationAccepted: true };
 
-  test("charges the plan's price from the server", async () => {
+  test("charges the plan's price plus the payment charge, from the server", async () => {
     const result = await order({ ...CHECKOUT, amountMinor: 1 });
 
+    // Student fee INR 500, plus INR 12.10 for Razorpay's fee and GST.
     expect(result).toMatchObject({
       ok: true,
-      order: { amountMinor: 50000, currency: "INR", provider: "fake" },
+      order: { amountMinor: 51210, currency: "INR", provider: "fake" },
     });
     const [payment] = await allPayments();
     expect(payment).toMatchObject({
       purpose: "membership",
       status: "created",
-      amountMinor: 50000,
+      amountMinor: 51210,
+      chargeMinor: 1210,
       planSlug: "student",
       userId: "user-1",
     });
     expect(payment.declarationAcceptedAt).toEqual(NOW);
+  });
+
+  test("adds GST on the fee and the charge once the society has a GSTIN", async () => {
+    harness.deps.gst = TEST_GST;
+
+    const result = await order(CHECKOUT);
+
+    // INR 500 + 12.10 charge = 512.10, + 18% GST 92.18 = 604.28.
+    expect(result).toMatchObject({ ok: true, order: { amountMinor: 60428 } });
+    expect((await allPayments())[0]).toMatchObject({
+      amountMinor: 60428,
+      chargeMinor: 1210,
+      gstMinor: 9218,
+      taxRegime: "intra",
+      buyerGstin: null,
+    });
+  });
+
+  test("charges IGST to an organisation registered in another state", async () => {
+    harness.deps.gst = TEST_GST;
+
+    await order({
+      ...CHECKOUT,
+      planSlug: "institutional",
+      organisationName: "Bengaluru Institute",
+      buyerGstin: " 29aabcu9603r1zj ",
+    });
+
+    expect((await allPayments())[0]).toMatchObject({
+      taxRegime: "inter",
+      buyerGstin: "29AABCU9603R1ZJ",
+    });
+  });
+
+  test("ignores a GSTIN on a personal plan", async () => {
+    harness.deps.gst = TEST_GST;
+
+    await order({ ...CHECKOUT, buyerGstin: "29AABCU9603R1ZJ" });
+
+    expect((await allPayments())[0]).toMatchObject({ taxRegime: "intra", buyerGstin: null });
+  });
+
+  test("refuses a mistyped GSTIN before creating an order", async () => {
+    harness.deps.gst = TEST_GST;
+
+    const result = await order({
+      ...CHECKOUT,
+      planSlug: "institutional",
+      organisationName: "Bengaluru Institute",
+      buyerGstin: "29AABCU9603R1ZK",
+    });
+
+    expect(result).toEqual({ ok: false, message: "Please check the GSTIN." });
+    expect(await allPayments()).toHaveLength(0);
   });
 
   test("uses the plan's own currency", async () => {
@@ -63,7 +120,7 @@ describe("createMembershipOrder", () => {
 
     expect(result).toMatchObject({
       ok: true,
-      order: { amountMinor: 30000, currency: "USD" },
+      order: { amountMinor: 31103, currency: "USD" },
     });
   });
 
@@ -143,12 +200,12 @@ describe("createMembershipOrder", () => {
 });
 
 describe("createEventOrder", () => {
-  test("charges the option's price and holds the registration", async () => {
+  test("charges the option's price plus the payment charge and holds the registration", async () => {
     const result = await createEventOrder(harness.deps, REGISTRATION, null);
 
     expect(result).toMatchObject({
       ok: true,
-      order: { amountMinor: 500000, currency: "INR" },
+      order: { amountMinor: 512086, currency: "INR" },
     });
     const [registration] = await harness.testDb.db
       .select()
@@ -162,7 +219,8 @@ describe("createEventOrder", () => {
     expect(payment).toMatchObject({
       purpose: "event",
       eventRegistrationId: registration.id,
-      amountMinor: 500000,
+      amountMinor: 512086,
+      chargeMinor: 12086,
       userId: null,
     });
   });

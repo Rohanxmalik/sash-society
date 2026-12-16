@@ -7,6 +7,7 @@ import { findProfile } from "@/backend/profiles/repository";
 import { safeLogValue } from "@/backend/safe-log";
 import type { CheckoutOrder, CheckoutResult } from "@/shared/checkout";
 import { findEvent, openOption } from "@/shared/events";
+import { priceFor } from "@/shared/gst";
 import { findPlan } from "@/shared/plans";
 import { eventRegistrationSchema } from "@/shared/validation/event";
 import { membershipCheckoutSchema } from "@/shared/validation/membership";
@@ -75,7 +76,10 @@ export async function createMembershipOrder(
     return fail("You already have a membership.");
   }
 
-  const { amountMinor, currency, name: description } = plan;
+  const { currency, name: description } = plan;
+  const buyerGstin = plan.isOrganisation ? (parsed.data.buyerGstin ?? null) : null;
+  const price = priceFor(plan.amountMinor, currency, deps.gst, buyerGstin);
+  const amountMinor = price.totalMinor;
   const order = await startGatewayOrder(deps, {
     amountMinor,
     currency,
@@ -88,6 +92,10 @@ export async function createMembershipOrder(
     status: "created",
     description,
     amountMinor,
+    chargeMinor: price.chargeMinor,
+    gstMinor: price.gstMinor,
+    taxRegime: price.regime,
+    buyerGstin,
     currency,
     userId: buyer.id,
     planSlug: plan.slug,
@@ -143,7 +151,9 @@ export async function createEventOrder(
     .limit(1);
   if (existing) return fail("This email is already registered for this event.");
 
-  const { amountMinor, currency } = option;
+  const { currency } = option;
+  const price = priceFor(option.amountMinor, currency, deps.gst);
+  const amountMinor = price.totalMinor;
   const description = `${event.title} (${option.label})`;
   const order = await startGatewayOrder(deps, {
     amountMinor,
@@ -161,6 +171,9 @@ export async function createEventOrder(
     status: "created",
     description,
     amountMinor,
+    chargeMinor: price.chargeMinor,
+    gstMinor: price.gstMinor,
+    taxRegime: price.regime,
     currency,
     userId,
     eventRegistrationId: registration.id,

@@ -1,3 +1,5 @@
+import { gstSettings } from "@/shared/gst-settings";
+import { PAYMENT_CHARGE_PERCENT } from "@/shared/payment-charges";
 import { siteConfig } from "@/shared/site-config";
 
 export type LegalSection = { heading: string; paragraphs: string[] };
@@ -10,8 +12,10 @@ export type LegalDocument = {
 
 const { name, email, address, phone } = siteConfig;
 const CONTACT_LINE = `${name}, ${address}. Email: ${email}. Phone: ${phone}.`;
+// GST wording appears only once the society's GSTIN is set.
+const GST = gstSettings();
 
-export const LEGAL_UPDATED_ON = "6 December 2026";
+export const LEGAL_UPDATED_ON = "15 December 2026";
 
 export const privacyPolicy: LegalDocument = {
   title: "Privacy Policy",
@@ -125,7 +129,7 @@ export const termsAndConditions: LegalDocument = {
       heading: "Membership",
       paragraphs: [
         "Each plan has its own eligibility, price and length, shown on the membership page. By joining, you confirm that you meet the eligibility. The society may ask for proof.",
-        "Some plans need committee approval. Your membership on those plans starts when it is approved. If it is not approved, your fee is refunded.",
+        "Some plans need committee approval. Your membership on those plans starts when it is approved. If it is not approved, your membership fee is refunded.",
         "A membership that has an end date stops at that date unless you renew it.",
       ],
     },
@@ -153,7 +157,13 @@ export const termsAndConditions: LegalDocument = {
       heading: "Payments",
       paragraphs: [
         "Prices are shown in Indian Rupees or US Dollars on the membership and event pages. We may change prices at any time, but this does not affect anything you have already paid for.",
-        "Payments are processed securely by Razorpay. Refunds are covered by our Cancellation & Refund Policy.",
+        `Payments are processed securely by Razorpay. A payment charge is added at checkout so that the society receives your full fee. It equals what Razorpay keeps, worked out to the paisa or cent: its fee of 2% on Indian payment methods and 3% on international cards, plus 18% GST on that fee. It comes to about ${PAYMENT_CHARGE_PERCENT.INR}% of a payment in Indian Rupees and ${PAYMENT_CHARGE_PERCENT.USD}% in US Dollars, and is shown before you pay and on your receipt.`,
+        ...(GST
+          ? [
+              `Prices are shown before GST. GST at ${GST.ratePercent}% is added at checkout on the fee and the payment charge, and your receipt is a GST tax invoice. ${GST.exportUnderLut ? "Payments in US Dollars from outside India are exports of services and carry no GST." : ""}`.trim(),
+            ]
+          : []),
+        "Refunds are covered by our Cancellation & Refund Policy.",
       ],
     },
     {
@@ -203,14 +213,20 @@ export const refundPolicy: LegalDocument = {
     {
       heading: "Plans That Need Approval",
       paragraphs: [
-        "If your plan needs committee approval and the application is not approved, the full fee is refunded.",
+        `If your plan needs committee approval and the application is not approved, the membership fee${GST ? " and the GST on it are" : " is"} refunded.`,
       ],
     },
     {
       heading: "Cancelling an Event Registration",
       paragraphs: [
         "Event registration fees are not refundable once your registration is confirmed, including if you are unable to attend.",
-        "If the society cancels an event, the full registration fee is refunded.",
+        "If the society cancels an event, the registration fee is refunded.",
+      ],
+    },
+    {
+      heading: "Payment Charges",
+      paragraphs: [
+        "The payment charge added at checkout covers Razorpay's fee and GST. Razorpay keeps its fee when a payment is refunded, so the payment charge is not refunded, except on a duplicate payment.",
       ],
     },
     {

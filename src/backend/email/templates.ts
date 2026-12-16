@@ -1,5 +1,6 @@
 import { clientConfig } from "@/shared/client-config";
 import { formatDateIndia } from "@/shared/dates";
+import { formatMoney, type Currency } from "@/shared/money";
 import { siteConfig } from "@/shared/site-config";
 import type { Email, EmailAttachment } from "./sender";
 
@@ -155,7 +156,7 @@ export function memberInvitationEmail({
       label: "Choose your password",
       url: `${siteUrl}/forgot-password?email=${encodeURIComponent(to)}`,
     },
-    listTitle: "Once you are signed in, you can",
+    listTitle: "Once you are logged in, click My Profile at the top of any page. There you can",
     list: emails.invitationWhatYouCanDo,
     footnote: `Your membership type and date of joining cannot be changed online. If either is wrong, please write to ${siteConfig.email}. Please always sign in with this email address: signing up again with a different address creates a new, unpaid membership.`,
   });
@@ -185,16 +186,36 @@ export function applicationReceivedEmail({
   });
 }
 
+export interface Refund {
+  amountMinor: number;
+  // What is kept: the payment charge, and the GST on it if any.
+  chargeMinor: number;
+  currency: Currency;
+  withGst: boolean;
+}
+
+function refundSentence(refund: Refund | null) {
+  if (!refund) {
+    return "We will refund your membership fee and confirm once it has been processed.";
+  }
+
+  const fee = refund.withGst ? "membership fee and GST" : "membership fee";
+  const refunded = `Your ${fee} of ${formatMoney(refund.amountMinor, refund.currency)} has been refunded and should reach you within 5-7 working days.`;
+  if (refund.chargeMinor === 0) return refunded;
+
+  return `${refunded} The ${formatMoney(refund.chargeMinor, refund.currency)} payment charge added at checkout is not refundable, as Razorpay keeps its fee.`;
+}
+
 export function membershipRejectedEmail({
   to,
   name,
   planName,
-  refunded,
+  refund,
 }: {
   to: string;
   name: string;
   planName: string;
-  refunded: boolean;
+  refund: Refund | null;
 }): Email {
   return compose({
     to,
@@ -202,9 +223,7 @@ export function membershipRejectedEmail({
     paragraphs: [
       `Dear ${name},`,
       `We regret that your application for ${planName} was not approved.`,
-      refunded
-        ? "Your payment has been refunded and should reach you within 5-7 working days."
-        : "We will refund your payment and confirm once it has been processed.",
+      refundSentence(refund),
       `Please write to ${society.email} if you have any questions.`,
     ],
   });

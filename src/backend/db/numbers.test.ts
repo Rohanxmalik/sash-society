@@ -3,6 +3,7 @@ import { createTestDb, type TestDb } from "@/backend/test/test-db";
 import {
   financialYear,
   nextMemberNumber,
+  nextInvoiceNumber,
   nextReceiptNumber,
   nextRegistrationNumber,
 } from "./numbers";
@@ -52,6 +53,26 @@ describe("receipt numbers", () => {
     expect(await nextReceiptNumber(testDb.db, april)).toBe(
       "SASS/R/2027-28/0001"
     );
+  });
+});
+
+describe("tax invoice numbers", () => {
+  test("restart each financial year and stay within GST's 16 characters", async () => {
+    const march = new Date("2027-03-31T10:00:00Z");
+    const april = new Date("2027-04-01T10:00:00Z");
+
+    const first = await nextInvoiceNumber(testDb.db, march);
+    expect(first).toBe("SASS/26-27/0001");
+    expect(first.length).toBeLessThanOrEqual(16);
+    expect(await nextInvoiceNumber(testDb.db, march)).toBe("SASS/26-27/0002");
+    expect(await nextInvoiceNumber(testDb.db, april)).toBe("SASS/27-28/0001");
+  });
+
+  test("count apart from plain receipts", async () => {
+    const date = new Date("2026-12-15T10:00:00Z");
+    await nextReceiptNumber(testDb.db, date);
+
+    expect(await nextInvoiceNumber(testDb.db, date)).toBe("SASS/26-27/0001");
   });
 });
 

@@ -72,8 +72,8 @@ export function createRazorpayGateway({
       });
     },
 
-    async refundPayment(paymentId) {
-      await call(`${paymentPath(paymentId)}/refund`, {});
+    async refundPayment(paymentId, amountMinor) {
+      await call(`${paymentPath(paymentId)}/refund`, { amount: amountMinor });
     },
 
     isValidSignature({ orderId, paymentId, signature }) {

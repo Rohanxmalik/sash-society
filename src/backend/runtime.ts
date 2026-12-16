@@ -7,6 +7,7 @@ import { createFakeGateway } from "@/backend/payments/fake-gateway";
 import type { Gateway } from "@/backend/payments/gateway";
 import { createRazorpayGateway } from "@/backend/payments/razorpay";
 import { createVisitCounter, type VisitCounter } from "@/backend/visits/counter";
+import { gstSettings } from "@/shared/gst-settings";
 
 let mailer: SendEmail | undefined;
 let gateway: Gateway | undefined;
@@ -50,6 +51,7 @@ export function getPaymentDeps(): PaymentDeps {
     gateway: getGateway(),
     sendEmail: getMailer(),
     baseURL: getEnv().BETTER_AUTH_URL,
+    gst: gstSettings(),
     now: () => new Date(),
   };
 }

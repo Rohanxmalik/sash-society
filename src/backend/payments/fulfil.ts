@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import {
+  nextInvoiceNumber,
   nextReceiptNumber,
   nextRegistrationNumber,
 } from "@/backend/db/numbers";
@@ -176,7 +177,9 @@ async function claimPayment(
   await tx
     .update(payments)
     .set({
-      receiptNumber: await nextReceiptNumber(tx, now),
+      receiptNumber: claimed.taxRegime
+        ? await nextInvoiceNumber(tx, now)
+        : await nextReceiptNumber(tx, now),
       membershipId: applied.membershipId,
       note: applied.note,
     })

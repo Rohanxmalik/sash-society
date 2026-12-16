@@ -62,7 +62,7 @@ export default async function AdminOverviewPage() {
         {overview.revenue.map(({ currency, amountMinor }) => (
           <Stat
             key={currency}
-            label={`Collected (${currency})`}
+            label={`Fees Collected (${currency})`}
             value={formatMoney(amountMinor, currency)}
             href="/admin/payments"
           />

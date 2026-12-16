@@ -9,6 +9,7 @@ import {
   addMember,
   createHarness,
   NOW,
+  TEST_GST,
   type Harness,
 } from "@/backend/test/harness";
 import {
@@ -123,6 +124,32 @@ describe("rejectMembership", () => {
     expect(harness.gateway.refunded).toHaveLength(1);
     expect((await onlyPayment()).status).toBe("refunded");
     expect(harness.mail[0].text).toContain("has been refunded");
+  });
+
+  test("refunds the fee but keeps the payment charge", async () => {
+    // Ordinary: INR 1,000 fee + INR 24.18 charge = INR 1,024.18 paid.
+    const application = await paidApplication();
+
+    await rejectMembership(harness.deps, application.id, ADMIN);
+
+    expect(harness.gateway.refunded).toEqual([
+      { paymentId: (await onlyPayment()).razorpayPaymentId, amountMinor: 100000 },
+    ]);
+    expect(harness.mail[0].text).toContain("₹1,000 has been refunded");
+    expect(harness.mail[0].text).toContain("₹24.18 payment charge");
+  });
+
+  test("with GST, refunds the fee and its GST and asks for a credit note", async () => {
+    // INR 1,000 + 24.18 charge + 18% GST = 1,208.54 paid; 1,180 comes back.
+    harness.deps.gst = TEST_GST;
+    const application = await paidApplication();
+
+    const result = await rejectMembership(harness.deps, application.id, ADMIN);
+
+    expect(harness.gateway.refunded[0].amountMinor).toBe(118000);
+    expect(harness.mail[0].text).toContain("₹1,180 has been refunded");
+    expect(harness.mail[0].text).toContain("₹28.54 payment charge");
+    expect(result.message).toMatch(/credit note/);
   });
 
   test("flags a refund that failed instead of hiding it", async () => {

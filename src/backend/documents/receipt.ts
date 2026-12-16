@@ -1,6 +1,7 @@
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 import { clientConfig } from "@/shared/client-config";
 import { formatDateIndia } from "@/shared/dates";
+import { GST_STATES, taxSplit, type TaxRegime } from "@/shared/gst";
 import { formatMoneyPlain, type Currency } from "@/shared/money";
 import {
   embedPublicImage,
@@ -23,9 +24,90 @@ export interface ReceiptData {
   paidAt: Date;
   billedTo: { name: string; email: string; phone?: string | null };
   description: string;
+  // The total paid, including chargeMinor and any GST.
   amountMinor: number;
+  chargeMinor: number;
   currency: Currency;
   paymentReference: string;
+  // Set when the payment carried GST, which makes this a tax invoice.
+  tax: ReceiptTax | null;
+}
+
+export interface ReceiptTax {
+  regime: TaxRegime;
+  gstMinor: number;
+  sac: string;
+  // GST state code, or null outside India.
+  placeOfSupply: string | null;
+  buyerGstin: string | null;
+}
+
+export interface ReceiptLine {
+  label: string;
+  amountMinor: number;
+}
+
+type LineData = Pick<ReceiptData, "description" | "amountMinor" | "chargeMinor" | "currency" | "tax">;
+
+// Without GST the charge covers Razorpay's GST too; with it, GST has its own lines.
+export const PAYMENT_CHARGE_LABEL = "Payment charges (Razorpay fee and GST)";
+const TAXED_PAYMENT_CHARGE_LABEL = "Payment charges (Razorpay fee)";
+
+const gstOf = (data: LineData) => data.tax?.gstMinor ?? 0;
+const taxableOf = (data: LineData) => data.amountMinor - gstOf(data);
+const ratePercentOf = (data: LineData) =>
+  Math.round((gstOf(data) * 100) / taxableOf(data));
+
+function taxLines(data: LineData): ReceiptLine[] {
+  if (!data.tax || data.tax.gstMinor === 0) return [];
+
+  const rate = ratePercentOf(data);
+  const { cgstMinor, sgstMinor, igstMinor } = taxSplit(data.tax);
+  return data.tax.regime === "intra"
+    ? [
+        { label: `CGST @ ${rate / 2}%`, amountMinor: cgstMinor },
+        { label: `SGST @ ${rate / 2}%`, amountMinor: sgstMinor },
+      ]
+    : [{ label: `IGST @ ${rate}%`, amountMinor: igstMinor }];
+}
+
+export function receiptLines(data: LineData): ReceiptLine[] {
+  const fee = {
+    label: data.description,
+    amountMinor: taxableOf(data) - data.chargeMinor,
+  };
+  const charge =
+    data.chargeMinor === 0
+      ? []
+      : [
+          {
+            label: data.tax ? TAXED_PAYMENT_CHARGE_LABEL : PAYMENT_CHARGE_LABEL,
+            amountMinor: data.chargeMinor,
+          },
+        ];
+  return [fee, ...charge, ...taxLines(data)];
+}
+
+function placeOfSupplyLine(tax: ReceiptTax) {
+  if (tax.placeOfSupply) {
+    return `Place of supply: ${GST_STATES[tax.placeOfSupply] ?? tax.placeOfSupply} (${tax.placeOfSupply}).`;
+  }
+  return tax.regime === "export"
+    ? "Place of supply: outside India. Export of services under LUT without payment of IGST."
+    : "Place of supply: outside India.";
+}
+
+// The particulars GST requires on a tax invoice, besides the lines above.
+export function invoiceDetails(data: LineData): string[] {
+  const { tax } = data;
+  if (!tax) return [];
+
+  return [
+    `SAC ${tax.sac}. Taxable value ${formatMoneyPlain(taxableOf(data), data.currency)}.`,
+    ...(tax.buyerGstin ? [`Recipient GSTIN: ${tax.buyerGstin}.`] : []),
+    placeOfSupplyLine(tax),
+    "Tax payable on reverse charge: No.",
+  ];
 }
 
 export async function buildReceiptPdf(data: ReceiptData): Promise<Uint8Array> {
@@ -122,13 +204,16 @@ export async function buildReceiptPdf(data: ReceiptData): Promise<Uint8Array> {
   text("Description", MARGIN + 10, y, 10, bold, WHITE);
   textRight("Amount", right - 10, y, 10, bold, WHITE);
 
-  const amount = formatMoneyPlain(data.amountMinor, data.currency);
-  const rows = wrapText(data.description, regular, 11, 340);
   y -= 34;
-  rows.forEach((line, index) => text(line, MARGIN + 10, y - index * 14, 11));
-  textRight(amount, right - 10, y, 11);
+  receiptLines(data).forEach((line, lineIndex) => {
+    if (lineIndex > 0) y -= 8;
+    const rows = wrapText(line.label, regular, 11, 340);
+    rows.forEach((row, index) => text(row, MARGIN + 10, y - index * 14, 11));
+    textRight(formatMoneyPlain(line.amountMinor, data.currency), right - 10, y, 11);
+    y -= 14 * rows.length;
+  });
 
-  y -= 14 * rows.length + 8;
+  y -= 8;
   page.drawLine({
     start: { x: MARGIN, y },
     end: { x: right, y },
@@ -138,9 +223,15 @@ export async function buildReceiptPdf(data: ReceiptData): Promise<Uint8Array> {
 
   y -= 22;
   text("Total paid", right - 220, y, 12, bold);
-  textRight(amount, right - 10, y, 12, bold, TEAL);
+  textRight(formatMoneyPlain(data.amountMinor, data.currency), right - 10, y, 12, bold, TEAL);
 
-  y -= 44;
+  y -= 18;
+  invoiceDetails(data).forEach((line) => {
+    y -= 13;
+    text(line, MARGIN, y, 9, regular, INK);
+  });
+
+  y -= 26;
   text(`Payment reference: ${data.paymentReference}`, MARGIN, y, 9, regular, MUTED);
   y -= 13;
   text("Paid online through Razorpay.", MARGIN, y, 9, regular, MUTED);

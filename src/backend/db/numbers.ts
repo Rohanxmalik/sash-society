@@ -45,6 +45,13 @@ export async function nextReceiptNumber(db: Db, date: Date) {
   return `SASS/R/${year}/${padded(value)}`;
 }
 
+// GST caps a tax invoice number at 16 characters: SASS/26-27/0001.
+export async function nextInvoiceNumber(db: Db, date: Date) {
+  const year = financialYear(date);
+  const value = await nextValue(db, `invoice-${year}`);
+  return `SASS/${year.slice(2)}/${padded(value)}`;
+}
+
 export async function nextRegistrationNumber(db: Db, eventCode: string) {
   const value = await nextValue(db, `event-${eventCode}`);
   return `SASS/${eventCode}/${padded(value)}`;

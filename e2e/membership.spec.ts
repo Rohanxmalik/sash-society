@@ -51,6 +51,19 @@ test("a new visitor joins, pays, sees the welcome and finds the plan on their pr
   expect(mail.files).toHaveLength(2);
 });
 
+test("the member sees the payment charge before paying", async ({ page }) => {
+  await signUp(page, uniqueEmail(), "/signup?next=/membership");
+  await expect(planCard(page, "Student Membership").getByText("+ ₹12.10 payment charges")).toBeVisible();
+
+  await planCard(page, "Student Membership").getByRole("button", { name: "Join Now" }).click();
+  const dialog = page.getByRole("dialog", { name: "Student Membership" });
+
+  await expect(dialog.getByText("Membership fee", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Payment charges", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("₹12.10", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Pay ₹512.10" })).toBeVisible();
+});
+
 test("the certificate and receipt download as PDFs for the member", async ({
   page,
 }) => {

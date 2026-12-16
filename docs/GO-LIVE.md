@@ -118,7 +118,7 @@ Keep `BACKUP_PASSPHRASE` somewhere safe. The backups cannot be opened without it
 
 All of it goes in one commit, then merge to `main` and Render redeploys.
 
-- [ ] `src/shared/client-config.ts`: signatories, certificate wording, GST number, membership term, `firstMemberNumber`, email text.
+- [ ] `src/shared/client-config.ts`: signatories, certificate wording, GST number (`society.gstin`, which switches on 18% GST and tax invoices; see TECHNICAL.md "GST" for what the accountant must confirm), membership term, `firstMemberNumber`, email text.
 - [ ] `public/certificate/`: `signature-1.png`, `signature-2.png` (transparent PNG), `seal.png`.
 - [ ] `src/shared/plans.ts`: any price changes.
 - [ ] `src/frontend/content/legal.ts`: approved policy text.

@@ -102,20 +102,34 @@ describe("event confirmation email", () => {
 });
 
 describe("rejection email", () => {
-  const rejected = (refunded: boolean) =>
+  const REFUND = {
+    amountMinor: 100000,
+    chargeMinor: 2500,
+    currency: "INR" as const,
+    withGst: false,
+  };
+  const rejected = (refund: typeof REFUND | null) =>
     membershipRejectedEmail({
       to: "m@example.org",
       name: "Asha",
       planName: "Ordinary Membership",
-      refunded,
+      refund,
     }).text;
 
   test("says the refund happened when it did", () => {
-    expect(rejected(true)).toContain("has been refunded");
+    expect(rejected(REFUND)).toContain("₹1,000 has been refunded");
+  });
+
+  test("says the payment charge is kept", () => {
+    expect(rejected(REFUND)).toContain("The ₹25 payment charge");
+  });
+
+  test("says nothing about a charge on payments made before there was one", () => {
+    expect(rejected({ ...REFUND, chargeMinor: 0 })).not.toContain("payment charge");
   });
 
   test("does not claim a refund that failed", () => {
-    expect(rejected(false)).not.toContain("has been refunded");
+    expect(rejected(null)).not.toContain("has been refunded");
   });
 });
 
@@ -169,6 +183,14 @@ describe("membership invitation email", () => {
     );
     expect(html).toContain('href="https://sass-socio.org/forgot-password?email=rajen%40example.org"');
     expect(text).toContain("rajen@example.org");
+  });
+
+  test("tells members where to click to update their profile", () => {
+    const { text } = invitation();
+
+    expect(text).toContain("My Profile");
+    expect(text).toContain("Save Profile");
+    expect(text).toContain("Upload Photo");
   });
 
   test("says what members can and cannot change themselves", () => {

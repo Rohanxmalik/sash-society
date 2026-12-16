@@ -5,6 +5,8 @@ import { Check } from "lucide-react";
 import { Badge } from "@/frontend/components/ui/badge";
 import { Button } from "@/frontend/components/ui/button";
 import { formatMoney } from "@/shared/money";
+import { priceExtrasLabel } from "@/shared/checkout-summary";
+import { gstSettings } from "@/shared/gst-settings";
 import {
   membershipPlans,
   periodLabel,
@@ -104,6 +106,9 @@ export function PlanGrid({
               </p>
               <p className="mt-1 text-xs text-ink-muted">
                 {periodLabel(plan.period)}
+              </p>
+              <p className="text-xs text-ink-muted">
+                {priceExtrasLabel(plan.amountMinor, plan.currency, gstSettings())}
               </p>
               <p className="mt-3 text-sm text-ink-light border-t border-ink/5 pt-3">
                 {plan.eligibility}

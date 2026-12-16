@@ -5,6 +5,7 @@ import {
   addLiveMembership,
   addMember,
   createHarness,
+  TEST_GST,
   type Harness,
 } from "@/backend/test/harness";
 import { confirmPayment, fulfilPayment } from "./fulfil";
@@ -91,6 +92,15 @@ describe("paying for a membership", () => {
       receiptNumber: "SASS/R/2026-27/0001",
       razorpayPaymentId: harness.gateway.paymentIdFor(order),
     });
+  });
+
+  test("numbers a payment that carried GST as a tax invoice", async () => {
+    harness.deps.gst = TEST_GST;
+    const order = await placeMembershipOrder();
+
+    await pay(order);
+
+    expect((await paymentRow(order.orderId)).receiptNumber).toBe("SASS/26-27/0001");
   });
 
   test("emails the invoice and certificate", async () => {
@@ -235,7 +245,8 @@ describe("checking with Razorpay first", () => {
     expect(harness.gateway.captured).toEqual([
       {
         paymentId: harness.gateway.paymentIdFor(order),
-        amountMinor: 50000,
+        // The whole amount paid, including the payment charge.
+        amountMinor: 51210,
         currency: "INR",
       },
     ]);

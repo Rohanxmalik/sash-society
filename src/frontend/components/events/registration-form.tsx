@@ -10,6 +10,9 @@ import { Button } from "@/frontend/components/ui/button";
 import { FormAlert } from "@/frontend/components/ui/form-alert";
 import { FormField } from "@/frontend/components/ui/form-field";
 import { formatMoney, type Currency } from "@/shared/money";
+import { priceExtrasLabel } from "@/shared/checkout-summary";
+import { priceFor } from "@/shared/gst";
+import { gstSettings } from "@/shared/gst-settings";
 import { eventRegistrationSchema } from "@/shared/validation/event";
 
 type RegistrationValues = z.input<typeof eventRegistrationSchema>;
@@ -90,8 +93,11 @@ export function RegistrationForm({
                   {option.open ? `Closes ${option.closesLabel}` : "Closed"}
                 </span>
               </span>
-              <span className="font-semibold text-ink">
+              <span className="text-right font-semibold text-ink">
                 {formatMoney(option.amountMinor, option.currency)}
+                <span className="block text-xs font-normal text-ink-muted">
+                  {priceExtrasLabel(option.amountMinor, option.currency, gstSettings())}
+                </span>
               </span>
             </label>
           ))}
@@ -161,7 +167,14 @@ export function RegistrationForm({
       <Button type="submit" className="w-full" disabled={busy}>
         {busy
           ? "Opening..."
-          : `Pay ${chosen ? formatMoney(chosen.amountMinor, chosen.currency) : ""}`}
+          : `Pay ${
+              chosen
+                ? formatMoney(
+                    priceFor(chosen.amountMinor, chosen.currency, gstSettings()).totalMinor,
+                    chosen.currency
+                  )
+                : ""
+            }`}
       </Button>
     </form>
   );

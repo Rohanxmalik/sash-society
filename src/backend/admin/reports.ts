@@ -17,9 +17,12 @@ import {
   user,
 } from "@/backend/db/schema";
 import type { Db } from "@/backend/db/types";
+import { receiptTaxOf } from "@/backend/documents/load";
 import { countPendingPapers } from "@/backend/journal/repository";
+import { clientConfig } from "@/shared/client-config";
 import { formatDateIndia } from "@/shared/dates";
 import { findEvent } from "@/shared/events";
+import { taxSplit } from "@/shared/gst";
 import { formatMoneyPlain, type Currency } from "@/shared/money";
 import { hasRealEmail } from "@/shared/no-email";
 import { findPlan } from "@/shared/plans";
@@ -52,7 +55,8 @@ export async function getOverview(db: Db, now: Date) {
   const revenue = await db
     .select({
       currency: payments.currency,
-      amountMinor: sql<string>`sum(${payments.amountMinor})`,
+      // What the society keeps: the payment charge pays Razorpay, GST is the government's.
+      amountMinor: sql<string>`sum(${payments.amountMinor} - ${payments.chargeMinor} - ${payments.gstMinor})`,
     })
     .from(payments)
     .where(eq(payments.status, "paid"))
@@ -128,6 +132,10 @@ export async function listPayments(db: Db) {
       status: payments.status,
       description: payments.description,
       amountMinor: payments.amountMinor,
+      chargeMinor: payments.chargeMinor,
+      gstMinor: payments.gstMinor,
+      taxRegime: payments.taxRegime,
+      buyerGstin: payments.buyerGstin,
       currency: payments.currency,
       receiptNumber: payments.receiptNumber,
       razorpayPaymentId: payments.razorpayPaymentId,
@@ -220,7 +228,20 @@ export async function registrationsCsv(db: Db, eventId: string) {
   );
 }
 
-export async function paymentsCsv(db: Db) {
+function placeOfSupplyCell(
+  row: Awaited<ReturnType<typeof listPayments>>[number],
+  societyGstin: string | null
+) {
+  if (!row.taxRegime) return "";
+  return receiptTaxOf(row, societyGstin)?.placeOfSupply ?? "Outside India";
+}
+
+// Has what the accountant needs for GST returns: taxable value, the tax split,
+// place of supply and any buyer GSTIN.
+export async function paymentsCsv(
+  db: Db,
+  societyGstin = clientConfig.society.gstin
+) {
   const rows = await listPayments(db);
 
   return toCsv(
@@ -229,20 +250,45 @@ export async function paymentsCsv(db: Db) {
       "Receipt number",
       "Description",
       "Payer",
+      "Fee",
+      "Payment charge",
+      "Taxable value",
+      "CGST",
+      "SGST",
+      "IGST",
       "Amount",
+      "Place of supply",
+      "Buyer GSTIN",
       "Status",
       "Payment reference",
       "Note",
     ],
-    rows.map((row) => [
-      dateCell(row.paidAt),
-      row.receiptNumber,
-      row.description,
-      row.memberEmail ?? row.guestEmail,
-      formatMoneyPlain(row.amountMinor, row.currency as Currency),
-      row.status,
-      row.razorpayPaymentId,
-      row.note,
-    ])
+    rows.map((row) => {
+      const money = (amountMinor: number) =>
+        formatMoneyPlain(amountMinor, row.currency as Currency);
+      const taxableMinor = row.amountMinor - row.gstMinor;
+      const { cgstMinor, sgstMinor, igstMinor } = taxSplit({
+        gstMinor: row.gstMinor,
+        regime: row.taxRegime,
+      });
+      return [
+        dateCell(row.paidAt),
+        row.receiptNumber,
+        row.description,
+        row.memberEmail ?? row.guestEmail,
+        money(taxableMinor - row.chargeMinor),
+        money(row.chargeMinor),
+        money(taxableMinor),
+        money(cgstMinor),
+        money(sgstMinor),
+        money(igstMinor),
+        money(row.amountMinor),
+        placeOfSupplyCell(row, societyGstin),
+        row.buyerGstin,
+        row.status,
+        row.razorpayPaymentId,
+        row.note,
+      ];
+    })
   );
 }

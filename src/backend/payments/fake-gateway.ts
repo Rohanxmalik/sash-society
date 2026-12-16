@@ -14,7 +14,7 @@ export function createFakeGateway() {
     amountMinor: number;
     currency: string;
   }[] = [];
-  const refunded: string[] = [];
+  const refunded: { paymentId: string; amountMinor: number }[] = [];
 
   const paymentIdFor = ({ orderId, amountMinor, currency }: OrderSummary) =>
     ["pay_fake", orderId, amountMinor, currency].join(SEPARATOR);
@@ -50,8 +50,8 @@ export function createFakeGateway() {
       captured.push({ paymentId, amountMinor, currency });
     },
 
-    async refundPayment(paymentId) {
-      refunded.push(paymentId);
+    async refundPayment(paymentId, amountMinor) {
+      refunded.push({ paymentId, amountMinor });
     },
 
     isValidSignature({ orderId, paymentId, signature }) {

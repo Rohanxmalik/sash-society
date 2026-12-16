@@ -10,8 +10,20 @@ export const clientConfig = {
     address: siteConfig.address,
     phone: siteConfig.phone,
     email: siteConfig.email,
-    // Leave null unless GST-registered. Decides "Payment Receipt" or "Invoice".
+    // The society's GSTIN. Setting it switches on 18% GST at checkout and
+    // turns receipts into tax invoices. Leave null while not GST-registered.
     gstin: null as string | null,
+  },
+
+  // Used only once gstin is set. Confirm these with the society's accountant.
+  gst: {
+    ratePercent: 18,
+    // 999599: other membership organisations. 998596: events and conventions.
+    sacMembership: "999599",
+    sacEvent: "998596",
+    // Dollar payments from members abroad are exports of services. With a
+    // Letter of Undertaking (LUT) filed for the year they carry no IGST.
+    exportUnderLut: true,
   },
 
   membership: {
@@ -46,10 +58,10 @@ export const clientConfig = {
   emails: {
     // The one-time email to members carried over from the old list.
     invitationWhatYouCanDo: [
-      "Add your photo, and keep your name, designation and institution up to date.",
-      "Add your country, education, experience, publications and website.",
+      "Add or change your photo with the Upload Photo button.",
+      "Correct your name, designation and institution, and add your country, education, experience, publications and website. Then click Save Profile.",
+      "Choose whether your name appears in the public members list (also saved with Save Profile).",
       "Download your membership certificate.",
-      "Choose whether you appear in the public members list.",
     ],
     memberWhatToExpect: [
       "Your membership certificate and payment receipt are attached to this email.",
@@ -61,7 +73,7 @@ export const clientConfig = {
       "Your payment has been received and your receipt is attached.",
       "The committee will review your application.",
       "Once approved, we will email your membership certificate.",
-      "If it is not approved, your payment will be refunded.",
+      "If it is not approved, your membership fee will be refunded. The payment charge is not refundable.",
     ],
     eventWhatToExpect: [
       "Your payment receipt is attached to this email.",

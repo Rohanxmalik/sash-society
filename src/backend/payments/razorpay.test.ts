@@ -105,14 +105,15 @@ describe("Razorpay gateway", () => {
     expect(body).toEqual({ amount: 500000, currency: "INR" });
   });
 
-  test("refunds a payment in full", async () => {
+  test("refunds the amount asked for", async () => {
     respond(200, { id: "rfnd_abc", status: "processed" });
 
-    await createRazorpayGateway(CONFIG).refundPayment("pay_abc");
+    await createRazorpayGateway(CONFIG).refundPayment("pay_abc", 100000);
 
     const { url, init } = lastCall();
     expect(url).toBe("https://api.razorpay.com/v1/payments/pay_abc/refund");
     expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toEqual({ amount: 100000 });
   });
 
   test("reports Razorpay's own error message", async () => {
@@ -127,7 +128,7 @@ describe("Razorpay gateway", () => {
     });
 
     await expect(
-      createRazorpayGateway(CONFIG).refundPayment("pay_abc")
+      createRazorpayGateway(CONFIG).refundPayment("pay_abc", 100000)
     ).rejects.toThrow("Your account does not have enough balance");
   });
 

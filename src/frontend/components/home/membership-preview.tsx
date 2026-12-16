@@ -8,6 +8,8 @@ import { Badge } from "@/frontend/components/ui/badge";
 import { ScrollAnimate, StaggerContainer, StaggerItem } from "@/frontend/components/ui/scroll-animate";
 import { Check, ArrowRight, Sparkles } from "lucide-react";
 import { formatMoney } from "@/shared/money";
+import { priceExtrasLabel } from "@/shared/checkout-summary";
+import { gstSettings } from "@/shared/gst-settings";
 import { membershipPlans, periodLabel } from "@/shared/plans";
 
 export function MembershipPreview() {
@@ -77,6 +79,9 @@ export function MembershipPreview() {
                   </p>
                   <p className="mt-1 text-xs text-ink-muted">
                     {periodLabel(tier.period)}
+                  </p>
+                  <p className="text-xs text-ink-muted">
+                    {priceExtrasLabel(tier.amountMinor, tier.currency, gstSettings())}
                   </p>
                   <p className="mt-2 text-sm text-ink-muted">{tier.eligibility}</p>
 

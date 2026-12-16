@@ -7,6 +7,7 @@ import {
   addMember,
   createHarness,
   NOW,
+  TEST_GST,
   type Harness,
 } from "@/backend/test/harness";
 import {
@@ -70,7 +71,7 @@ async function register(email: string, optionId = "offline") {
 }
 
 describe("getOverview", () => {
-  test("counts members, approvals, registrations and money", async () => {
+  test("counts members, approvals, registrations and the fees collected", async () => {
     await joinPlan("student", "user-1");
     await joinPlan("ordinary", "user-2");
     await pay(await register("a@example.org"));
@@ -80,8 +81,18 @@ describe("getOverview", () => {
       activeMembers: 1,
       pendingApprovals: 1,
       confirmedRegistrations: 1,
+      // Fees only: INR 500 + 1,000 + 5,000. The payment charges go to Razorpay.
       revenue: [{ currency: "INR", amountMinor: 650000 }],
     });
+  });
+
+  test("counts fees without GST", async () => {
+    harness.deps.gst = TEST_GST;
+    await joinPlan("student", "user-1");
+
+    expect((await getOverview(db(), NOW)).revenue).toEqual([
+      { currency: "INR", amountMinor: 50000 },
+    ]);
   });
 
   test("leaves out money that was never paid", async () => {
@@ -101,7 +112,8 @@ describe("listRegistrations", () => {
       email: "a@example.org",
       optionId: "offline",
       paperTitle: "AI and caste",
-      amountMinor: 500000,
+      // INR 5,000 fee + INR 120.86 payment charge.
+      amountMinor: 512086,
       registrationNumber: "SASS/MU27/0001",
     });
   });
@@ -167,7 +179,26 @@ describe("csv exports", () => {
     expect(header).toContain("WhatsApp");
     expect(row).toContain("a@example.org");
     expect(row).toContain("Offline (in person, Mauritius)");
-    expect(row).toContain("INR 5,000.00");
+    expect(row).toContain("INR 5,120.86");
+  });
+
+  test("payments export gives the accountant what GST returns need", async () => {
+    harness.deps.gst = TEST_GST;
+    await joinPlan("student", "user-1");
+
+    const [header, row] = parseCsv(await paymentsCsv(db(), TEST_GST.gstin));
+    const cell = (name: string) => row[header.indexOf(name)];
+
+    expect(cell("Receipt number")).toBe("SASS/26-27/0001");
+    expect(cell("Fee")).toBe("INR 500.00");
+    expect(cell("Payment charge")).toBe("INR 12.10");
+    expect(cell("Taxable value")).toBe("INR 512.10");
+    expect(cell("CGST")).toBe("INR 46.09");
+    expect(cell("SGST")).toBe("INR 46.09");
+    expect(cell("IGST")).toBe("INR 0.00");
+    expect(cell("Amount")).toBe("INR 604.28");
+    expect(cell("Place of supply")).toBe("27");
+    expect(cell("Buyer GSTIN")).toBe("");
   });
 
   test("payments export shows the Razorpay reference", async () => {

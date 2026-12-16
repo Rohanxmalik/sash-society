@@ -19,7 +19,7 @@ import {
 } from "@/backend/db/schema";
 import type { Db } from "@/backend/db/types";
 import { findMemberContact } from "@/backend/documents/load";
-import { membershipRejectedEmail } from "@/backend/email/templates";
+import { membershipRejectedEmail, type Refund } from "@/backend/email/templates";
 import { activationFields } from "@/backend/members/activation";
 import {
   findMembership,
@@ -29,6 +29,8 @@ import {
 import type { PaymentDeps } from "@/backend/payments/deps";
 import { welcomeEmailFor } from "@/backend/payments/notify";
 import { safeLogValue } from "@/backend/safe-log";
+import { refundableMinor } from "@/shared/gst";
+import type { Currency } from "@/shared/money";
 import { findPlan } from "@/shared/plans";
 import { emailAddress } from "@/shared/validation/fields";
 
@@ -203,20 +205,32 @@ export async function approveMembership(
   }
 }
 
-async function refundFor(deps: PaymentDeps, membershipId: string) {
+// The fee and the GST on it go back. The payment charge and its GST stay:
+// Razorpay keeps its own fee on a refunded payment.
+async function refundFor(
+  deps: PaymentDeps,
+  membershipId: string
+): Promise<Refund | null> {
   const payment = await findPaymentForMembership(deps.db, membershipId);
-  if (payment?.status !== "paid" || !payment.razorpayPaymentId) return false;
+  if (payment?.status !== "paid" || !payment.razorpayPaymentId) return null;
 
+  const amountMinor = refundableMinor(payment);
+  const refund: Refund = {
+    amountMinor,
+    chargeMinor: payment.amountMinor - amountMinor,
+    currency: payment.currency as Currency,
+    withGst: payment.gstMinor > 0,
+  };
   try {
-    await deps.gateway.refundPayment(payment.razorpayPaymentId);
+    await deps.gateway.refundPayment(payment.razorpayPaymentId, refund.amountMinor);
     await deps.db
       .update(payments)
       .set({ status: "refunded", refundedAt: deps.now() })
       .where(eq(payments.id, payment.id));
-    return true;
+    return refund;
   } catch (error) {
     console.error("Failed to refund payment", safeLogValue(error));
-    return false;
+    return null;
   }
 }
 
@@ -239,7 +253,7 @@ export async function rejectMembership(
     })
     .where(eq(memberships.id, membershipId));
 
-  const refunded = await refundFor(deps, membershipId);
+  const refund = await refundFor(deps, membershipId);
 
   try {
     const contact = await findMemberContact(deps.db, application.userId);
@@ -249,7 +263,7 @@ export async function rejectMembership(
           to: contact.email,
           name: contact.name,
           planName: findPlan(application.planSlug)?.name ?? application.planSlug,
-          refunded,
+          refund,
         })
       );
     }
@@ -259,8 +273,10 @@ export async function rejectMembership(
 
   return {
     ok: true,
-    message: refunded
-      ? "Rejected and refunded."
+    message: refund
+      ? refund.withGst
+        ? "Rejected and refunded. Ask the accountant to issue a GST credit note for it."
+        : "Rejected and refunded."
       : "Rejected, but the refund failed. Refund it in Razorpay.",
   };
 }
