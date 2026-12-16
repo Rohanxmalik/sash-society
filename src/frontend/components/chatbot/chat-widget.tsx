@@ -112,11 +112,8 @@ export function ChatWidget() {
           aria-label="SASS assistant"
           className="fixed bottom-24 right-4 z-[60] flex h-[min(560px,calc(100dvh-8rem))] w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-cream-dark bg-off-white shadow-2xl"
         >
-          <div className="flex items-start justify-between gap-3 bg-brand-dark-teal px-4 py-3 text-white">
-            <div>
-              <p className="font-heading text-base font-semibold">SASS Assistant</p>
-              <p className="text-xs text-white/70">Answers from this website. AI can make mistakes.</p>
-            </div>
+          <div className="flex items-center justify-between gap-3 bg-brand-dark-teal px-4 py-3 text-white">
+            <p className="font-heading text-base font-semibold">SASS Assistant</p>
             <button type="button" onClick={() => setOpen(false)} aria-label="Close chat" className="rounded-full p-1 hover:bg-white/10">
               <X className="h-5 w-5" />
             </button>
