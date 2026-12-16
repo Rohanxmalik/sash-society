@@ -43,7 +43,8 @@ test("signing up with an emailed code fills in the profile", async ({ page }) =>
   await expect(page).toHaveURL("/membership");
   await page.goto("/profile");
   await expect(page.getByLabel("Full Name")).toHaveValue("Asha Rao");
-  await expect(page.getByLabel("Phone Number")).toHaveValue("+91 98765 43210");
+  await expect(page.getByLabel("Country code")).toHaveValue("IN");
+  await expect(page.getByLabel("Phone Number")).toHaveValue("98765 43210");
   await expect(page.getByLabel("Designation")).toHaveValue("Assistant Professor");
   await expect(page.getByText(email)).toBeVisible();
 });

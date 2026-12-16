@@ -405,3 +405,48 @@ export function paperNotAcceptedEmail({
     footnote: `For questions, write to ${society.email}.`,
   });
 }
+
+// Escaped first, so the message cannot add its own HTML; then web addresses
+// become links and single line breaks are kept.
+const WEB_ADDRESS = /\bhttps?:\/\/(?:(?!&quot;|&#39;|&lt;|&gt;)[^\s<>"'])+/g;
+function linkify(escaped: string) {
+  return escaped.replace(WEB_ADDRESS, (match) => {
+    // Punctuation after an address ends the sentence, not the address.
+    const url = match.replace(/[.,;:!?)]+$/, "");
+    return `<a href="${url}">${url}</a>${match.slice(url.length)}`;
+  });
+}
+
+// An email an admin writes for all members, such as news or a call for papers.
+export function announcementEmail({
+  to,
+  name,
+  subject,
+  body,
+}: {
+  to: string;
+  name: string;
+  subject: string;
+  body: string;
+}): Email {
+  const paragraphs = [
+    `Dear ${name},`,
+    ...body
+      .replace(/\r\n/g, "\n")
+      .split(/\n\s*\n/)
+      .map((paragraph) => paragraph.trim())
+      .filter(Boolean),
+  ];
+  const footnote = `You are receiving this email as a member of the ${society.name}. To reply, write to ${siteConfig.email}.`;
+
+  const text = [...paragraphs, footnote, society.name].join("\n\n");
+  const html = [
+    ...paragraphs.map(
+      (paragraph) => `<p>${linkify(escapeHtml(paragraph)).replace(/\n/g, "<br>")}</p>`
+    ),
+    `<p><small>${escapeHtml(footnote)}</small></p>`,
+    `<p>${escapeHtml(society.name)}</p>`,
+  ].join("\n");
+
+  return { to, subject, text, html, replyTo: siteConfig.email };
+}

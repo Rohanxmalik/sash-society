@@ -112,3 +112,54 @@ describe("photoSchema", () => {
     expect(photoSchema.safeParse(large).success).toBe(false);
   });
 });
+
+describe("profileSchema social and academic links", () => {
+  test.each([
+    ["https://www.linkedin.com/in/asha-rao", "https://www.linkedin.com/in/asha-rao"],
+    ["linkedin.com/in/asha-rao", "https://linkedin.com/in/asha-rao"],
+    ["in.linkedin.com/in/asha-rao/", "https://in.linkedin.com/in/asha-rao/"],
+  ])("accepts the LinkedIn address %s", (linkedin, expected) => {
+    expect(profileSchema.parse({ ...VALID, linkedin }).linkedin).toBe(expected);
+  });
+
+  test.each(["https://example.org/asha", "javascript:alert(1)", "https://linkedin.com.evil.org/in/x"])(
+    "rejects the LinkedIn address %s",
+    (linkedin) => {
+      expect(profileSchema.safeParse({ ...VALID, linkedin }).success).toBe(false);
+    }
+  );
+
+  test.each([
+    ["@asha_rao", "https://x.com/asha_rao"],
+    ["asha_rao", "https://x.com/asha_rao"],
+    ["https://twitter.com/asha_rao", "https://x.com/asha_rao"],
+    ["x.com/asha_rao/", "https://x.com/asha_rao"],
+    ["https://www.x.com/asha_rao?lang=en", "https://x.com/asha_rao"],
+  ])("reads the X account %s", (twitter, expected) => {
+    expect(profileSchema.parse({ ...VALID, twitter }).twitter).toBe(expected);
+  });
+
+  test.each(["@", "asha rao", "https://example.org/asha", "@this_handle_is_too_long"])(
+    "rejects the X account %s",
+    (twitter) => {
+      expect(profileSchema.safeParse({ ...VALID, twitter }).success).toBe(false);
+    }
+  );
+
+  test("takes any web address for the academic profile", () => {
+    const parsed = profileSchema.parse({ ...VALID, scholar: "orcid.org/0000-0002-1825-0097" });
+    expect(parsed.scholar).toBe("https://orcid.org/0000-0002-1825-0097");
+  });
+
+  test("limits the bio and research interests", () => {
+    expect(profileSchema.safeParse({ ...VALID, bio: "x".repeat(1001) }).success).toBe(false);
+    expect(
+      profileSchema.safeParse({ ...VALID, researchInterests: "x".repeat(301) }).success
+    ).toBe(false);
+  });
+
+  test("keeps the email hidden unless the member chooses to show it", () => {
+    expect(profileSchema.parse(VALID).showEmail).toBe(false);
+    expect(profileSchema.parse({ ...VALID, showEmail: true }).showEmail).toBe(true);
+  });
+});

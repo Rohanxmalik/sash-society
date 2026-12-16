@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { profiles, user } from "@/backend/db/schema";
-import { addMember, createHarness, type Harness } from "@/backend/test/harness";
+import { addLiveMembership, addMember, createHarness, NOW, type Harness } from "@/backend/test/harness";
 import { placeholderEmail } from "@/shared/no-email";
 import {
   isOnCommittee,
@@ -92,7 +92,7 @@ describe("loadLinkedProfiles", () => {
     await setProfile("user-1", { institution: "University of Rajshahi" });
     await linkCommitteePerson(db(), "kais", "user-1");
 
-    expect(await loadLinkedProfiles(db())).toEqual([
+    expect(await loadLinkedProfiles(db(), NOW)).toEqual([
       [
         "kais",
         {
@@ -100,9 +100,22 @@ describe("loadLinkedProfiles", () => {
           designation: "Assistant Professor",
           institution: "University of Rajshahi",
           photoVersion: null,
+          profileHref: null,
         },
       ],
     ]);
+  });
+
+  test("links to the member's profile page while it is public", async () => {
+    await addLiveMembership(harness, "user-1", { expiresAt: null });
+    await linkCommitteePerson(db(), "kais", "user-1");
+
+    const [[, linked]] = await loadLinkedProfiles(db(), NOW);
+    expect(linked.profileHref).toBe("/membership/members/user-1");
+
+    await setProfile("user-1", { showInDirectory: false });
+    const [[, hidden]] = await loadLinkedProfiles(db(), NOW);
+    expect(hidden.profileHref).toBeNull();
   });
 
   test("dates the photo by the profile's last change", async () => {
@@ -111,7 +124,7 @@ describe("loadLinkedProfiles", () => {
     await db().update(profiles).set({ updatedAt }).where(eq(profiles.userId, "user-1"));
     await linkCommitteePerson(db(), "kais", "user-1");
 
-    const [[, profile]] = await loadLinkedProfiles(db());
+    const [[, profile]] = await loadLinkedProfiles(db(), NOW);
 
     expect(profile.photoVersion).toBe(updatedAt.getTime());
   });

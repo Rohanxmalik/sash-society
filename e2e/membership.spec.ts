@@ -164,8 +164,9 @@ test("a member can upload a profile photo", async ({ page }) => {
   await expect(page.getByRole("img", { name: "Your profile photo" })).toBeVisible();
 });
 
-test("active members appear in the directory unless they opt out", async ({
+test("active members appear in the directory with a profile page, unless they opt out", async ({
   page,
+  browser,
 }) => {
   const suffix = Date.now().toString(36).replace(/\d/g, "x");
   const name = `Meera Directory ${suffix}`;
@@ -175,17 +176,47 @@ test("active members appear in the directory unless they opt out", async ({
 
   await openProfile(page);
   await page.getByLabel("Full Name").fill(name);
+  await page.getByLabel("Short Bio").fill("I study migration in South Asia.");
+  await page.getByLabel("Research Interests").fill("Migration, Gender studies");
+  await page.getByRole("textbox", { name: "LinkedIn" }).fill("linkedin.com/in/meera");
+  await page.getByRole("textbox", { name: "X (Twitter)" }).fill("@meera_s");
+  await page.getByLabel("Show my email address").check();
   await page.getByRole("button", { name: "Save Profile" }).click();
   await expect(page.getByText("Your profile has been saved")).toBeVisible();
 
   await page.goto("/membership/members");
-  await expect(page.getByText(name)).toBeVisible();
+  await page.getByRole("link", { name: new RegExp(name) }).click();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  await expect(page.getByText("I study migration in South Asia.")).toBeVisible();
+  await expect(page.getByText("Gender studies")).toBeVisible();
+  const main = page.getByRole("main");
+  await expect(main.getByRole("link", { name: "LinkedIn" })).toHaveAttribute(
+    "href",
+    "https://linkedin.com/in/meera"
+  );
+  await expect(main.getByRole("link", { name: "X", exact: true })).toHaveAttribute(
+    "href",
+    "https://x.com/meera_s"
+  );
+  await expect(main.getByRole("link", { name: /@example\.org/ })).toBeVisible();
+  await expect(page.getByText("This is how other people see your profile.")).toBeVisible();
+
+  // A visitor who is not logged in sees the profile, but not the email.
+  const profileUrl = page.url();
+  const visitor = await (await browser.newContext()).newPage();
+  await visitor.goto(profileUrl);
+  await expect(visitor.getByRole("heading", { level: 1, name })).toBeVisible();
+  await expect(visitor.getByRole("link", { name: "Log in to see email" })).toBeVisible();
+  await expect(visitor.getByText(/@example\.org/)).toHaveCount(0);
+  await expect(visitor.getByText("98765")).toHaveCount(0);
 
   await openProfile(page);
-  await page.getByLabel("Show my name in the public members list").uncheck();
+  await page.getByLabel("Show me in the public Members Directory").uncheck();
   await page.getByRole("button", { name: "Save Profile" }).click();
   await expect(page.getByText("Your profile has been saved")).toBeVisible();
 
   await page.goto("/membership/members");
   await expect(page.getByText(name)).toHaveCount(0);
+  await page.goto(profileUrl);
+  await expect(page.getByText("This page could not be found")).toBeVisible();
 });

@@ -1,5 +1,5 @@
-import { and, desc, eq, inArray, isNull, or, gt } from "drizzle-orm";
-import { memberships, profiles } from "@/backend/db/schema";
+import { eq } from "drizzle-orm";
+import { profiles } from "@/backend/db/schema";
 import type { Db } from "@/backend/db/types";
 import type { ProfileInput } from "@/shared/validation/profile";
 
@@ -30,6 +30,11 @@ export async function saveProfile(
     experience: input.experience ?? null,
     publications: input.publications ?? null,
     website: input.website ?? null,
+    linkedin: input.linkedin ?? null,
+    twitter: input.twitter ?? null,
+    scholar: input.scholar ?? null,
+    bio: input.bio ?? null,
+    researchInterests: input.researchInterests ?? null,
   };
 
   const [profile] = await db
@@ -60,24 +65,4 @@ export async function savePhoto(db: Db, userId: string, photo: string | null) {
     .update(profiles)
     .set({ photo, updatedAt: new Date() })
     .where(eq(profiles.userId, userId));
-}
-
-export async function listDirectory(db: Db, now: Date) {
-  return db
-    .select({
-      fullName: profiles.fullName,
-      designation: profiles.designation,
-      institution: profiles.institution,
-      planSlug: memberships.planSlug,
-    })
-    .from(memberships)
-    .innerJoin(profiles, eq(profiles.userId, memberships.userId))
-    .where(
-      and(
-        inArray(memberships.status, ["active"]),
-        or(isNull(memberships.expiresAt), gt(memberships.expiresAt, now)),
-        eq(profiles.showInDirectory, true)
-      )
-    )
-    .orderBy(profiles.fullName, desc(memberships.createdAt));
 }

@@ -11,10 +11,10 @@ import {
 import {
   createProfileIfMissing,
   findProfile,
-  listDirectory,
   savePhoto,
   saveProfile,
 } from "./repository";
+import { listDirectory } from "./public";
 
 const INPUT = {
   fullName: "Asha Rao",
@@ -27,6 +27,7 @@ const INPUT = {
   publications: "Caste and AI (2025)",
   website: "https://asha.example.org",
   showInDirectory: true,
+  showEmail: false,
 };
 
 let harness: Harness;
@@ -172,10 +173,13 @@ describe("listDirectory", () => {
     const [row] = await listDirectory(db(), NOW);
 
     expect(Object.keys(row).sort()).toEqual([
+      "country",
       "designation",
       "fullName",
       "institution",
+      "photoVersion",
       "planSlug",
+      "userId",
     ]);
   });
 

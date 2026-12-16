@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { getDb } from "@/backend/db";
-import { listDirectory } from "@/backend/profiles/repository";
+import { listDirectory, memberPhotoUrl, memberProfilePath } from "@/backend/profiles/public";
 import { DEFAULT_DESIGNATION, memberTypeOf } from "@/shared/plans";
 import { MemberDirectory } from "@/frontend/components/membership/member-directory";
 import { Container } from "@/frontend/components/ui/container";
@@ -18,10 +18,13 @@ export default async function MembersListPage() {
   await connection();
   const rows = await listDirectory(getDb(), new Date());
   const members = rows.map((row) => ({
+    href: memberProfilePath(row.userId),
     fullName: row.fullName,
     memberType: memberTypeOf(row.planSlug),
     designation: row.designation === DEFAULT_DESIGNATION ? "" : row.designation,
     institution: row.institution ?? "",
+    country: row.country ?? "",
+    photoUrl: row.photoVersion === null ? null : memberPhotoUrl(row.userId, row.photoVersion),
   }));
 
   return (

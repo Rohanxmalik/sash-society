@@ -308,3 +308,32 @@ test("an imported member chooses a password from the welcome email and signs in"
   await expect(member).toHaveURL("/profile");
   await expect(member.getByText("Life Membership (India)")).toBeVisible();
 });
+
+test("an admin can email all active members, after a test to themselves", async ({ page }) => {
+  const email = uniqueEmail();
+  await joinAs(page, email, "Life Membership (India)");
+  const subject = `Call for papers ${Date.now()}`;
+
+  await signInAsAdmin(page);
+  await page.getByRole("link", { name: "Email Members" }).click();
+  await page.getByLabel("Subject").fill(subject);
+  await page
+    .getByLabel("Message")
+    .fill("Papers are due on 1 March.\n\nDetails: https://sass-socio.org/conferences");
+
+  await page.getByRole("button", { name: /^Send a Test to / }).click();
+  await expect(page.getByText(`Test email sent to ${ADMIN_EMAIL}.`)).toBeVisible();
+  await waitForMail(ADMIN_EMAIL, new RegExp(`^\\[Test\\] ${subject}$`));
+  expect(mailSentTo(email).filter((mail) => mail.subject === subject)).toEqual([]);
+
+  await page.getByLabel(/^Active members/).check();
+  await page.getByRole("button", { name: /^Send to \d+ (People|Person)$/ }).click();
+  await expect(page.getByText(/^Sent \d+\./)).toBeVisible({ timeout: 120_000 });
+
+  const sentEmails = page.getByRole("region", { name: "Sent emails" });
+  await expect(sentEmails.getByText(subject)).toBeVisible();
+  // The new member is among the first batch only if fewer than 50 came before;
+  // either way, nobody gets it twice.
+  const copies = mailSentTo(email).filter((mail) => mail.subject === subject);
+  expect(copies.length).toBeLessThanOrEqual(1);
+});

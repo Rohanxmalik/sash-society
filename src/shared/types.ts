@@ -10,6 +10,8 @@ export interface CommitteeMember {
   // Members without a photo show their initials instead.
   image?: string;
   location?: string;
+  // A linked member's profile page, which the card opens.
+  profileHref?: string;
 }
 
 export interface ConferenceDetails {

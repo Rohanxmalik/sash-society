@@ -1,3 +1,5 @@
+export const ACTIVE_MEMBERS_LABEL = "Active Members";
+
 export const siteConfig = {
   name: "South Asian Sociological Society",
   shortName: "SASS",
@@ -13,14 +15,15 @@ export const siteConfig = {
     twitter: "https://x.com/asian_south1",
     youtube: "https://youtu.be/HD8phbH5Bpk?si=uqUgt97OKo6kLYcG",
     instagram: "#",
-    facebook: "#",
+    facebook: "https://www.facebook.com/profile.php?id=61574723854217",
     linkedin: "#",
   },
   credit: { name: "GenosAI", url: "https://genosai.tech" },
   stats: [
     { value: "3", label: "International Conferences" },
     { value: "6+", label: "Countries Represented" },
-    { value: "100+", label: "Active Members" },
+    // The number of active members is read from the database; see home-stats.ts.
+    { value: "", label: ACTIVE_MEMBERS_LABEL },
     { value: "2025", label: "Year Established" },
   ],
 };

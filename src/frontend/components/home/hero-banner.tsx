@@ -7,8 +7,9 @@ import { LetterReveal } from "@/frontend/components/ui/animated-text";
 import { ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { upcomingEvents } from "@/shared/events";
+import type { Stat } from "@/shared/home-stats";
 
-export function HeroBanner() {
+export function HeroBanner({ stats }: { stats: Stat[] }) {
   const nextEvent = upcomingEvents[0];
 
   return (
@@ -119,7 +120,7 @@ export function HeroBanner() {
           transition={{ duration: 0.8, delay: 2.0 }}
           className="mt-auto"
         >
-          <StatsBar />
+          <StatsBar stats={stats} />
         </motion.div>
       </section>
     </>

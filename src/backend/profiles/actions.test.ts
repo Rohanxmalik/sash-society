@@ -110,10 +110,28 @@ describe("saveProfileAction", () => {
     expect((await findProfile(testDb.db, "member"))?.fullName).toBe("Asha Rao");
   });
 
-  test("refreshes the committee cards, which may show this profile", async () => {
+  test("refreshes the committee cards and member photos, which may show this profile", async () => {
     await saveProfileAction(VALID);
 
     expect(mocks.updateTag).toHaveBeenCalledWith("committees");
+    expect(mocks.updateTag).toHaveBeenCalledWith("members");
+  });
+
+  test("saves the new links, bio and email choice", async () => {
+    await saveProfileAction({
+      ...VALID,
+      linkedin: "linkedin.com/in/asha",
+      twitter: "@asha_rao",
+      bio: "I study migration.",
+      showEmail: true,
+    });
+
+    expect(await findProfile(testDb.db, "member")).toMatchObject({
+      linkedin: "https://linkedin.com/in/asha",
+      twitter: "https://x.com/asha_rao",
+      bio: "I study migration.",
+      showEmail: true,
+    });
   });
 
   test("ignores a user id sent in the form", async () => {
@@ -172,6 +190,7 @@ describe("savePhotoAction", () => {
     await savePhotoAction(PHOTO);
 
     expect(mocks.updateTag).toHaveBeenCalledWith("committees");
+    expect(mocks.updateTag).toHaveBeenCalledWith("members");
   });
 
   test("rejects anything that is not an image", async () => {

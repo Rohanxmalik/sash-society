@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { completeSignupAction } from "@/backend/profiles/actions";
 import { Button } from "@/frontend/components/ui/button";
 import { FormAlert } from "@/frontend/components/ui/form-alert";
 import { FormField } from "@/frontend/components/ui/form-field";
+import { PhoneField } from "@/frontend/components/ui/phone-field";
 import { authClient } from "@/frontend/lib/auth-client";
 import { authProblem } from "@/frontend/lib/auth-error-message";
 import { signupCodeSchema, signupSchema } from "@/shared/validation/auth";
@@ -143,6 +144,7 @@ export function SignupForm({ next }: { next: string }) {
 
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<SignupValues>({ resolver: zodResolver(signupSchema) });
@@ -173,12 +175,19 @@ export function SignupForm({ next }: { next: string }) {
         autoComplete="name"
         error={errors.name?.message}
       />
-      <FormField
-        {...register("phone")}
-        label="Phone Number *"
-        type="tel"
-        autoComplete="tel"
-        error={errors.phone?.message}
+      <Controller
+        control={control}
+        name="phone"
+        render={({ field }) => (
+          <PhoneField
+            label="Phone Number *"
+            name={field.name}
+            value={field.value ?? ""}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
+            error={errors.phone?.message}
+          />
+        )}
       />
       <FormField
         {...register("email")}

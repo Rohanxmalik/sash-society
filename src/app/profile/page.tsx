@@ -8,6 +8,7 @@ import {
   listMemberRegistrations,
 } from "@/backend/members/repository";
 import { displayStatus } from "@/backend/members/rules";
+import { findPublicProfile, memberProfilePath } from "@/backend/profiles/public";
 import { findProfile } from "@/backend/profiles/repository";
 import { MembershipCard } from "@/frontend/components/profile/membership-card";
 import { PhotoUploader } from "@/frontend/components/profile/photo-uploader";
@@ -46,11 +47,12 @@ export default async function ProfilePage() {
   const { user } = await requireSession();
   const db = getDb();
 
-  const [profile, membership, registrations, onCommittee] = await Promise.all([
+  const [profile, membership, registrations, onCommittee, publicProfile] = await Promise.all([
     findProfile(db, user.id),
     loadMembership(user.id),
     listMemberRegistrations(db, user.id),
     isOnCommittee(db, user.id),
+    findPublicProfile(db, user.id, new Date()),
   ]);
 
   return (
@@ -97,9 +99,17 @@ export default async function ProfilePage() {
             )}
 
             <Card hover={false} className="p-8">
-              <h2 className="text-lg font-bold text-ink font-heading mb-5">
-                Your Details
-              </h2>
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-lg font-bold text-ink font-heading">Your Details</h2>
+                {publicProfile && (
+                  <a
+                    href={memberProfilePath(user.id)}
+                    className="text-sm font-medium text-brand-teal hover:underline"
+                  >
+                    View my public profile →
+                  </a>
+                )}
+              </div>
               {onCommittee && (
                 <p className="mb-5 text-sm text-ink-light">
                   You are on a SASS committee. Your photo, name, designation and
@@ -119,11 +129,17 @@ export default async function ProfilePage() {
                   designation: profile?.designation ?? "",
                   institution: profile?.institution ?? "",
                   country: profile?.country ?? "",
+                  bio: profile?.bio ?? "",
+                  researchInterests: profile?.researchInterests ?? "",
+                  website: profile?.website ?? "",
+                  linkedin: profile?.linkedin ?? "",
+                  twitter: profile?.twitter ?? "",
+                  scholar: profile?.scholar ?? "",
                   education: profile?.education ?? "",
                   experience: profile?.experience ?? "",
                   publications: profile?.publications ?? "",
-                  website: profile?.website ?? "",
                   showInDirectory: profile?.showInDirectory ?? true,
+                  showEmail: profile?.showEmail ?? false,
                 }}
               />
             </Card>

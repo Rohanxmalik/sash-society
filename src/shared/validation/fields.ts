@@ -55,3 +55,25 @@ export const emailAddress = z
   .email("Enter a valid email address")
   .max(254)
   .transform((value) => value.toLowerCase());
+
+const LINKEDIN_HOST = /(^|\.)linkedin\.com$/i;
+
+// A LinkedIn profile or page, so the link on a member's profile goes where it says.
+export const optionalLinkedIn = optionalWebsite.refine((value) => {
+  if (!value) return true;
+  return LINKEDIN_HOST.test(new URL(value).hostname);
+}, "Enter your LinkedIn address, like linkedin.com/in/your-name");
+
+const X_HANDLE = /^[A-Za-z0-9_]{1,15}$/;
+const X_ADDRESS = /^(?:https?:\/\/)?(?:www\.)?(?:x|twitter)\.com\/([^/?#]+)\/?(?:[?#].*)?$/i;
+
+function xHandle(value: string): string | null {
+  const handle = value.match(X_ADDRESS)?.[1] ?? value.replace(/^@/, "");
+  return X_HANDLE.test(handle) ? handle : null;
+}
+
+// Takes "@name", "name" or an x.com / twitter.com address, and keeps the x.com address.
+export const optionalXProfile = limited(MAX_WEBSITE_LENGTH)
+  .refine((value) => !value || xHandle(value) !== null, "Enter your X username, like @your_name")
+  .transform((value) => (value ? `https://x.com/${xHandle(value)}` : undefined))
+  .optional();

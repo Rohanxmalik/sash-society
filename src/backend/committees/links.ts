@@ -3,6 +3,7 @@ import type { AdminResult } from "@/backend/admin/members";
 import { committeeLinks, profiles, user } from "@/backend/db/schema";
 import type { Db } from "@/backend/db/types";
 import { isCommitteePerson } from "@/shared/committees";
+import { memberProfilePath, publicMemberIds } from "@/backend/profiles/public";
 import { hasRealEmail } from "@/shared/no-email";
 import type { LinkedProfile } from "./resolve";
 
@@ -94,10 +95,14 @@ export async function isOnCommittee(db: Db, userId: string): Promise<boolean> {
 }
 
 // Pairs rather than a Map, so the result can be kept in Next's data cache.
-export async function loadLinkedProfiles(db: Db): Promise<[string, LinkedProfile][]> {
+export async function loadLinkedProfiles(
+  db: Db,
+  now: Date
+): Promise<[string, LinkedProfile][]> {
   const rows = await db
     .select({
       personId: committeeLinks.personId,
+      userId: committeeLinks.userId,
       fullName: profiles.fullName,
       designation: profiles.designation,
       institution: profiles.institution,
@@ -108,9 +113,14 @@ export async function loadLinkedProfiles(db: Db): Promise<[string, LinkedProfile
     .innerJoin(profiles, eq(profiles.userId, committeeLinks.userId))
     .orderBy(asc(committeeLinks.personId));
 
-  return rows.map(({ personId, photo, updatedAt, ...profile }) => [
+  const open = await publicMemberIds(db, [...new Set(rows.map(({ userId }) => userId))], now);
+  return rows.map(({ personId, userId, photo, updatedAt, ...profile }) => [
     personId,
-    { ...profile, photoVersion: photo ? updatedAt.getTime() : null },
+    {
+      ...profile,
+      photoVersion: photo ? updatedAt.getTime() : null,
+      profileHref: open.has(userId) ? memberProfilePath(userId) : null,
+    },
   ]);
 }
 

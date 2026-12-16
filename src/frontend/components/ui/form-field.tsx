@@ -12,12 +12,31 @@ const CONTROL_CLASSES =
 type FormFieldProps = {
   label: string;
   error?: string;
+  // A short note under the field, shown while there is no error.
+  hint?: string;
   ref?: Ref<HTMLInputElement>;
 } & InputHTMLAttributes<HTMLInputElement>;
 
-export function FormField({ label, error, ...props }: FormFieldProps) {
+function FieldNote({ id, error, hint }: { id: string; error?: string; hint?: string }) {
+  if (error) {
+    return (
+      <p id={`${id}-error`} className="mt-1 text-xs text-red-600">
+        {error}
+      </p>
+    );
+  }
+  return hint ? (
+    <p id={`${id}-hint`} className="mt-1 text-xs text-ink-muted">
+      {hint}
+    </p>
+  ) : null;
+}
+
+const describedBy = (id: string, error?: string, hint?: string) =>
+  error ? `${id}-error` : hint ? `${id}-hint` : undefined;
+
+export function FormField({ label, error, hint, ...props }: FormFieldProps) {
   const id = useId();
-  const errorId = `${id}-error`;
 
   return (
     <div>
@@ -27,15 +46,11 @@ export function FormField({ label, error, ...props }: FormFieldProps) {
       <input
         id={id}
         aria-invalid={Boolean(error)}
-        aria-describedby={error ? errorId : undefined}
+        aria-describedby={describedBy(id, error, hint)}
         className={CONTROL_CLASSES}
         {...props}
       />
-      {error && (
-        <p id={errorId} className="mt-1 text-xs text-red-600">
-          {error}
-        </p>
-      )}
+      <FieldNote id={id} error={error} hint={hint} />
     </div>
   );
 }
@@ -43,12 +58,12 @@ export function FormField({ label, error, ...props }: FormFieldProps) {
 type TextAreaFieldProps = {
   label: string;
   error?: string;
+  hint?: string;
   ref?: Ref<HTMLTextAreaElement>;
 } & TextareaHTMLAttributes<HTMLTextAreaElement>;
 
-export function TextAreaField({ label, error, ...props }: TextAreaFieldProps) {
+export function TextAreaField({ label, error, hint, ...props }: TextAreaFieldProps) {
   const id = useId();
-  const errorId = `${id}-error`;
 
   return (
     <div>
@@ -59,15 +74,11 @@ export function TextAreaField({ label, error, ...props }: TextAreaFieldProps) {
         id={id}
         rows={4}
         aria-invalid={Boolean(error)}
-        aria-describedby={error ? errorId : undefined}
+        aria-describedby={describedBy(id, error, hint)}
         className={`${CONTROL_CLASSES} resize-y`}
         {...props}
       />
-      {error && (
-        <p id={errorId} className="mt-1 text-xs text-red-600">
-          {error}
-        </p>
-      )}
+      <FieldNote id={id} error={error} hint={hint} />
     </div>
   );
 }

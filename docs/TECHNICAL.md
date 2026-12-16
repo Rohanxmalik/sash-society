@@ -68,7 +68,8 @@ Schema is in `src/backend/db/schema/`.
 | Table | Holds |
 |---|---|
 | `user`, `session`, `account`, `verification`, `rate_limit` | Better Auth. `user.banned` is how a member is removed. |
-| `profiles` | Name, phone, designation, education, experience, publications, website, photo, members list opt-out |
+| `profiles` | Name, phone, designation, institution, country, bio, research interests, education, experience, publications, website, LinkedIn, X, Google Scholar/ORCID, photo, directory opt-out, email opt-in |
+| `announcements`, `announcement_deliveries` | Emails written in Email Members, and who has been sent each one |
 | `memberships` | Plan, status, member number, dates. A partial unique index allows one live membership per person. |
 | `event_registrations` | One row per attempt. A partial unique index allows one confirmed registration per email per event. |
 | `payments` | One row per Razorpay order, for either a membership or a registration |
@@ -184,6 +185,16 @@ Render's Free plan sleeps after 15 minutes without a request, and the next visit
 
 Render's docs say the Free plan is not for production, and it may restart at any time. A restart clears the in-memory rate limits.
 
+### Members directory and profile pages
+
+`/membership/members` shows a photo card for every active, unexpired member who has not opted out of the directory, and each card opens their profile page at `/membership/members/<account id>`. Anyone can open these pages. They never show the phone number. The email appears only if the member ticked "Show my email address", and then only to visitors who are logged in, so it cannot be collected from the open page. A hidden, lapsed or removed member's page returns 404, and so does their photo at `/api/members/photo/<id>`.
+
+Committee cards of people linked to a member account open the same profile page while that profile is public. Unlinked people's cards are not clickable.
+
+The homepage shows the number of active members from the database, read at most once an hour. If the database cannot be reached, that figure is left out rather than guessed.
+
+Phone numbers are saved as one value such as `+91 98765 43210`; the forms split it into a country code list (South Asia first, from `src/shared/countries.ts`) and the number.
+
 ### Admin panel
 
 Access comes from the `ADMIN_EMAILS` variable, and there are no admin roles in the database. To add an admin, the person signs up normally and you add their email to the variable.
@@ -194,6 +205,7 @@ Access comes from the `ADMIN_EMAILS` variable, and there are no admin roles in t
 - **Payments**: every paid or refunded payment, notes that need review, and a button to send a stuck email.
 - **Committees**: links each person on the committee pages to their member account, with a suggested match from the name. A linked person's cards show the name, photo, designation and institution from their own profile and change when they save it. Anyone not linked keeps the details in `src/shared/committees/`. Committee pages read profiles from Next's data cache, which saving a profile or a link clears, so visits do not keep Neon awake.
 - **Welcome Emails**: a one-time email to active members who have never set a password, telling them their membership is online and linking to "Forgot password" with their address filled in. It shows a preview and can send a test copy to the signed-in admin. Sending goes 50 at a time, records each member so nobody gets it twice, and is refused until `WELCOME_EMAILS_ENABLED` is `true`. The list of what members can change is in `src/shared/client-config.ts`.
+- **Email Members**: an admin writes a subject and message and chooses who gets it: active members, or everyone with an account. "Send a Test" sends one copy to the signed-in admin and saves nothing. Sending saves the email, then goes 50 at a time, records each person so nobody gets the same email twice, and lists past emails with how many were sent and how many are waiting, with a button for the next 50. Each email starts "Dear <name>," and replies go to the society's address. Resend's free plan allows 100 emails a day, so a list longer than that takes more than one day. Accounts without a real email are skipped.
 - **Import**: adds existing members from a CSV, using `public/member-import-template.csv`. Rows with problems are listed and skipped. A blank email is allowed: the member joins the list, and an admin adds the address later on their member page, which is what lets them sign in. Nobody is emailed, and imported members use "Forgot password" to get in.
 
 CSV exports have a BOM so Excel reads Indian names correctly, and formula-like cells are neutralised.

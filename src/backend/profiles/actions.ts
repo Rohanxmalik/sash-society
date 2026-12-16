@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { getAuth } from "@/backend/auth";
 import { requireSession } from "@/backend/auth/session";
 import { COMMITTEES_TAG } from "@/backend/committees/cache-tag";
+import { MEMBERS_TAG } from "@/backend/profiles/cache-tag";
 import { getDb } from "@/backend/db";
 import {
   createProfileIfMissing,
@@ -40,6 +41,7 @@ export async function saveProfileAction(input: unknown): Promise<ActionResult> {
   revalidatePath("/profile");
   // A member on a committee sees their change on the committee pages at once.
   updateTag(COMMITTEES_TAG);
+  updateTag(MEMBERS_TAG);
   return { ok: true };
 }
 
@@ -54,6 +56,7 @@ export async function savePhotoAction(input: unknown): Promise<ActionResult> {
   await savePhoto(getDb(), session.user.id, parsed.data);
   revalidatePath("/profile");
   updateTag(COMMITTEES_TAG);
+  updateTag(MEMBERS_TAG);
   return { ok: true };
 }
 

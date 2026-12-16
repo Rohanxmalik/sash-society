@@ -10,6 +10,8 @@ export type LinkedProfile = {
   // When the profile last changed, so a new photo gets a new address and is
   // not served from a browser's cache. Null when there is no photo.
   photoVersion: number | null;
+  // The member's profile page, while anyone may open it.
+  profileHref?: string | null;
 };
 
 const TITLE = /^(prof|dr|prin|mr|mrs|ms|hon)\b\.?\s*/i;
@@ -39,15 +41,17 @@ function resolveMember(
   const name = clean(linked.fullName) ? withTitle(linked.fullName, member.name) : member.name;
   const image =
     linked.photoVersion === null ? member.image : committeePhotoUrl(member.id, linked.photoVersion);
+  const profileHref = linked.profileHref ?? undefined;
 
   if (titleIsRole) {
     const line = [ownDesignation, ownInstitution].filter(Boolean).join(", ");
-    return { ...member, name, image, institution: line || member.institution };
+    return { ...member, name, image, profileHref, institution: line || member.institution };
   }
   return {
     ...member,
     name,
     image,
+    profileHref,
     title: ownDesignation || member.title,
     institution: ownInstitution || member.institution,
   };

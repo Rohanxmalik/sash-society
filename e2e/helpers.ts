@@ -46,7 +46,8 @@ export async function latestLink(email: string, subject: RegExp) {
 
 export async function fillSignupDetails(page: Page, email: string) {
   await page.getByLabel("Full Name").fill("Asha Rao");
-  await page.getByLabel("Phone Number").fill("+91 98765 43210");
+  // The country code list starts on India.
+  await page.getByLabel("Phone Number").fill("98765 43210");
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Designation").fill("Assistant Professor");
   await page.getByLabel("Password *", { exact: true }).fill(PASSWORD);

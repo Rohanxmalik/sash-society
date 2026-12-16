@@ -3,14 +3,17 @@
 import { motion } from "framer-motion";
 import { Container } from "./container";
 import { AnimatedCounter } from "./animated-counter";
-import { siteConfig } from "@/shared/site-config";
+import type { Stat } from "@/shared/home-stats";
 
-export function StatsBar() {
+export function StatsBar({ stats }: { stats: Stat[] }) {
   return (
     <div className="border-t border-ink/10 bg-cream py-10">
       <Container>
-        <div data-scroll-animated className="grid grid-cols-2 gap-8 md:grid-cols-4">
-          {siteConfig.stats.map((stat, index) => (
+        <div
+          data-scroll-animated
+          className={`grid grid-cols-2 gap-8 ${stats.length === 3 ? "md:grid-cols-3" : "md:grid-cols-4"}`}
+        >
+          {stats.map((stat, index) => (
             <motion.div
               key={stat.label}
               initial={{ opacity: 0, y: 20 }}
