@@ -4,10 +4,12 @@ import { nextMemberNumber } from "@/backend/db/numbers";
 import { memberships, profiles, user } from "@/backend/db/schema";
 import type { Db } from "@/backend/db/types";
 import { computeExpiry } from "@/backend/members/rules";
+import { findProfile, savePhoto, saveProfile } from "@/backend/profiles/repository";
 import { clientConfig } from "@/shared/client-config";
 import { hasRealEmail } from "@/shared/no-email";
 import { DEFAULT_DESIGNATION, findPlan, type MembershipPlan } from "@/shared/plans";
 import { emailAddress, personName, phoneNumber } from "@/shared/validation/fields";
+import { adminProfileSchema, photoSchema } from "@/shared/validation/profile";
 import type { AdminResult } from "./members";
 
 const NOT_FOUND: AdminResult = { ok: false, message: "This member could not be found." };
@@ -190,4 +192,34 @@ export async function saveMembership(
     }
   });
   return { ok: true, message: "Membership saved." };
+}
+
+// The public profile of a member, filled in by an admin. The name and phone on
+// file stay as they are.
+export async function saveMemberProfile(db: Db, userId: string, input: unknown): Promise<AdminResult> {
+  const parsed = adminProfileSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+
+  const [account] = await db.select().from(user).where(eq(user.id, userId)).limit(1);
+  if (!account) return NOT_FOUND;
+  const profile = await findProfile(db, userId);
+
+  await saveProfile(db, userId, {
+    ...parsed.data,
+    fullName: profile?.fullName ?? account.name,
+    phone: profile?.phone ?? "",
+  });
+  return { ok: true, message: "Profile saved." };
+}
+
+export async function saveMemberPhoto(db: Db, userId: string, input: unknown): Promise<AdminResult> {
+  const parsed = photoSchema.nullable().safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+
+  const [account] = await db.select({ id: user.id }).from(user).where(eq(user.id, userId)).limit(1);
+  if (!account) return NOT_FOUND;
+  if (!(await findProfile(db, userId))) return { ok: false, message: "Save the member's details first." };
+
+  await savePhoto(db, userId, parsed.data);
+  return { ok: true, message: "Photo saved." };
 }

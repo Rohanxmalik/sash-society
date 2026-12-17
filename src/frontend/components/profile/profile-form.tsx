@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { z } from "zod";
+import { z } from "zod";
 import { saveProfileAction } from "@/backend/profiles/actions";
 import { Button } from "@/frontend/components/ui/button";
 import { FormAlert } from "@/frontend/components/ui/form-alert";
@@ -13,6 +13,11 @@ import { COUNTRIES } from "@/shared/countries";
 import { profileSchema } from "@/shared/validation/profile";
 
 type ProfileFormInput = z.input<typeof profileSchema>;
+type SaveProfile = (values: unknown) => Promise<{ ok: boolean; message?: string }>;
+
+// The admin form hides the name and phone, which the server ignores for it, so
+// they must not stop the form submitting.
+const adminFormSchema = profileSchema.extend({ fullName: z.string(), phone: z.string() });
 
 export type ProfileFormValues = {
   fullName: string;
@@ -79,7 +84,17 @@ function Checkbox({ children, ...props }: React.ComponentProps<"input">) {
   );
 }
 
-export function ProfileForm({ initial }: { initial: ProfileFormValues }) {
+// With admin, an admin fills in a member's profile from their admin page: the
+// name and phone are edited there with the member's details instead.
+export function ProfileForm({
+  initial,
+  save = saveProfileAction,
+  admin = false,
+}: {
+  initial: ProfileFormValues;
+  save?: SaveProfile;
+  admin?: boolean;
+}) {
   const [problem, setProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
@@ -89,14 +104,14 @@ export function ProfileForm({ initial }: { initial: ProfileFormValues }) {
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm<ProfileFormInput>({
-    resolver: zodResolver(profileSchema),
+    resolver: zodResolver(admin ? adminFormSchema : profileSchema),
     defaultValues: initial,
   });
 
   const onSubmit = async (values: ProfileFormInput) => {
     setSaved(false);
-    const result = await saveProfileAction(values);
-    setProblem(result.ok ? null : result.message);
+    const result = await save(values);
+    setProblem(result.ok ? null : (result.message ?? "Please try again."));
     setSaved(result.ok);
   };
 
@@ -109,12 +124,14 @@ export function ProfileForm({ initial }: { initial: ProfileFormValues }) {
         description="Your name, designation, institution and country appear on your profile page."
       >
         <div className="grid gap-5 sm:grid-cols-2">
-          <FormField
-            {...register("fullName")}
-            label="Full Name *"
-            autoComplete="name"
-            error={errors.fullName?.message}
-          />
+          {!admin && (
+            <FormField
+              {...register("fullName")}
+              label="Full Name *"
+              autoComplete="name"
+              error={errors.fullName?.message}
+            />
+          )}
           <FormField
             {...register("designation")}
             label="Designation *"
@@ -131,23 +148,27 @@ export function ProfileForm({ initial }: { initial: ProfileFormValues }) {
           />
           <CountrySelect {...register("country")} saved={initial.country} />
         </div>
-        <Controller
-          control={control}
-          name="phone"
-          render={({ field }) => (
-            <PhoneField
-              label="Phone Number *"
-              name={field.name}
-              value={field.value ?? ""}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
-              error={errors.phone?.message}
+        {!admin && (
+          <>
+            <Controller
+              control={control}
+              name="phone"
+              render={({ field }) => (
+                <PhoneField
+                  label="Phone Number *"
+                  name={field.name}
+                  value={field.value ?? ""}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  error={errors.phone?.message}
+                />
+              )}
             />
-          )}
-        />
-        <p className="-mt-3 text-xs text-ink-muted">
-          Your phone number is never shown to other members.
-        </p>
+            <p className="-mt-3 text-xs text-ink-muted">
+              Your phone number is never shown to other members.
+            </p>
+          </>
+        )}
       </Section>
 
       <Section title="About you" description="A short introduction for other members.">
@@ -237,7 +258,9 @@ export function ProfileForm({ initial }: { initial: ProfileFormValues }) {
         <Button type="submit" disabled={isSubmitting}>
           {isSubmitting ? "Saving..." : "Save Profile"}
         </Button>
-        {saved && <FormAlert tone="success">Your profile has been saved.</FormAlert>}
+        {saved && (
+          <FormAlert tone="success">{admin ? "Profile saved." : "Your profile has been saved."}</FormAlert>
+        )}
       </div>
     </form>
   );

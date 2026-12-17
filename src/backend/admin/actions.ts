@@ -8,11 +8,18 @@ import { linkCommitteePerson, unlinkCommitteePerson } from "@/backend/committees
 import { getDb } from "@/backend/db";
 import { sendInvitations, sendTestInvitation } from "@/backend/invitations/invitations";
 import { sendPaymentEmail } from "@/backend/payments/notify";
+import { MEMBERS_TAG } from "@/backend/profiles/cache-tag";
+import { memberProfilePath } from "@/backend/profiles/public";
 import { getPaymentDeps, welcomeEmailsEnabled } from "@/backend/runtime";
 import { safeLogValue } from "@/backend/safe-log";
 import { safeRedirectPath } from "@/shared/safe-redirect";
 import { importMembers, type ImportResult } from "./import-members";
-import { saveMembership, updateMemberDetails } from "./member-edit";
+import {
+  saveMemberPhoto,
+  saveMemberProfile,
+  saveMembership,
+  updateMemberDetails,
+} from "./member-edit";
 import {
   approveMembership,
   reinstateMember,
@@ -109,6 +116,30 @@ export async function saveMembershipAction(formData: FormData) {
     new Date()
   );
   finish(memberPath(formData), result);
+}
+
+// A member's admin page, public profile and committee cards show the change.
+function refreshMemberPages(userId: string) {
+  revalidatePath(`/admin/members/${userId}`);
+  revalidatePath(memberProfilePath(userId));
+  updateTag(COMMITTEES_TAG);
+  updateTag(MEMBERS_TAG);
+}
+
+// Bound to one member on their admin page, so the shared profile form and
+// photo uploader save to that member.
+export async function saveMemberProfileAction(userId: string, input: unknown): Promise<AdminResult> {
+  await requireAdmin();
+  const result = await saveMemberProfile(getDb(), userId, input);
+  if (result.ok) refreshMemberPages(userId);
+  return result;
+}
+
+export async function saveMemberPhotoAction(userId: string, input: unknown): Promise<AdminResult> {
+  await requireAdmin();
+  const result = await saveMemberPhoto(getDb(), userId, input);
+  if (result.ok) refreshMemberPages(userId);
+  return result;
 }
 
 export async function linkCommitteeAction(formData: FormData) {

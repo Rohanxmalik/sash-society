@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { photoSchema, profileSchema } from "./profile";
+import { adminProfileSchema, photoSchema, profileSchema } from "./profile";
 
 const VALID = {
   fullName: "Asha Rao",
@@ -161,5 +161,17 @@ describe("profileSchema social and academic links", () => {
   test("keeps the email hidden unless the member chooses to show it", () => {
     expect(profileSchema.parse(VALID).showEmail).toBe(false);
     expect(profileSchema.parse({ ...VALID, showEmail: true }).showEmail).toBe(true);
+  });
+});
+
+describe("adminProfileSchema", () => {
+  test("leaves out the name and phone, which the admin edits with the member's details", () => {
+    const parsed = adminProfileSchema.parse({ designation: "Professor", fullName: "x", phone: "y" });
+    expect(parsed).not.toHaveProperty("fullName");
+    expect(parsed).not.toHaveProperty("phone");
+  });
+
+  test("still needs a designation", () => {
+    expect(adminProfileSchema.safeParse({ designation: " " }).success).toBe(false);
   });
 });

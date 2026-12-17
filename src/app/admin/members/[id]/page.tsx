@@ -5,10 +5,13 @@ import {
   rejectAction,
   removeAction,
   resendWelcomeAction,
+  saveMemberPhotoAction,
+  saveMemberProfileAction,
 } from "@/backend/admin/actions";
 import { getMemberDetail } from "@/backend/admin/members";
 import { requireAdmin } from "@/backend/auth/session";
 import { getDb } from "@/backend/db";
+import { memberProfilePath } from "@/backend/profiles/public";
 import type { Membership } from "@/backend/members/repository";
 import { displayStatus } from "@/backend/members/rules";
 import { AdminTable, Cell } from "@/frontend/components/admin/admin-table";
@@ -17,6 +20,8 @@ import { MemberDetailsForm, MembershipForm } from "@/frontend/components/admin/m
 import { Button } from "@/frontend/components/ui/button";
 import { FormAlert } from "@/frontend/components/ui/form-alert";
 import { FormField } from "@/frontend/components/ui/form-field";
+import { PhotoUploader } from "@/frontend/components/profile/photo-uploader";
+import { ProfileForm } from "@/frontend/components/profile/profile-form";
 import { formatDateIndia } from "@/shared/dates";
 import { hasRealEmail } from "@/shared/no-email";
 import { findEvent } from "@/shared/events";
@@ -126,18 +131,49 @@ export default async function AdminMemberPage({
         />
       </div>
 
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold text-ink font-heading">Public Profile</h2>
+          {profile && (
+            <a href={memberProfilePath(member.id)} className="text-sm font-medium text-brand-teal hover:underline">
+              View public profile →
+            </a>
+          )}
+        </div>
+        {profile ? (
+          <div className="max-w-3xl space-y-6 border border-ink/10 rounded-sm p-5">
+            <PhotoUploader initial={profile.photo} save={saveMemberPhotoAction.bind(null, member.id)} />
+            <ProfileForm
+              admin
+              save={saveMemberProfileAction.bind(null, member.id)}
+              initial={{
+                fullName: profile.fullName,
+                phone: profile.phone,
+                designation: profile.designation,
+                institution: profile.institution ?? "",
+                country: profile.country ?? "",
+                bio: profile.bio ?? "",
+                researchInterests: profile.researchInterests ?? "",
+                website: profile.website ?? "",
+                linkedin: profile.linkedin ?? "",
+                twitter: profile.twitter ?? "",
+                scholar: profile.scholar ?? "",
+                education: profile.education ?? "",
+                experience: profile.experience ?? "",
+                publications: profile.publications ?? "",
+                showInDirectory: profile.showInDirectory,
+                showEmail: profile.showEmail,
+              }}
+            />
+          </div>
+        ) : (
+          <p className="text-sm text-ink-light">Save the member&apos;s details above to start their profile.</p>
+        )}
+      </div>
+
       <dl className="grid gap-4 sm:grid-cols-3">
-        <Field label="Designation" value={profile?.designation} />
-        <Field label="Institution" value={profile?.institution} />
-        <Field label="Country" value={profile?.country} />
-        <Field label="Website" value={profile?.website} />
         <Field label="Signed Up" value={formatDateIndia(member.createdAt)} />
         <Field label="Removal Reason" value={member.banned ? member.banReason : null} />
-      </dl>
-      <dl className="grid gap-4">
-        <Field label="Education" value={profile?.education} />
-        <Field label="Experience" value={profile?.experience} />
-        <Field label="Publications" value={profile?.publications} />
       </dl>
 
       <div className="space-y-3">

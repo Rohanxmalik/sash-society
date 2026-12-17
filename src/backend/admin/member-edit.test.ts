@@ -6,7 +6,7 @@ import { addLiveMembership, addMember, createHarness, NOW, type Harness } from "
 import { clientConfig } from "@/shared/client-config";
 import { placeholderEmail } from "@/shared/no-email";
 import { findPlan } from "@/shared/plans";
-import { saveMembership, updateMemberDetails } from "./member-edit";
+import { saveMemberPhoto, saveMemberProfile, saveMembership, updateMemberDetails } from "./member-edit";
 
 let harness: Harness;
 const db = () => harness.testDb.db;
@@ -278,5 +278,87 @@ describe("saveMembership", () => {
     const result = await saveMembership(db(), "nobody", membershipInput(), NOW);
 
     expect(result).toEqual({ ok: false, message: "This member could not be found." });
+  });
+});
+
+const PHOTO = "data:image/png;base64,iVBORw0KGgo=";
+
+describe("saveMemberProfile", () => {
+  beforeEach(async () => {
+    await addMember(harness, "user-1");
+  });
+
+  test("fills in the public profile, keeping the name and phone on file", async () => {
+    const result = await saveMemberProfile(db(), "user-1", {
+      designation: "Professor of Sociology",
+      institution: "Dr. Babasaheb Ambedkar Marathwada University",
+      bio: "Works on rural sociology.",
+      researchInterests: "Rural sociology, Migration",
+      linkedin: "https://www.linkedin.com/in/someone",
+      showInDirectory: true,
+      showEmail: true,
+      fullName: "Somebody Else",
+      phone: "+91 11111 11111",
+    });
+
+    expect(result).toEqual({ ok: true, message: "Profile saved." });
+    expect(await profileOf("user-1")).toMatchObject({
+      fullName: "Asha Rao",
+      phone: "+91 98765 43210",
+      designation: "Professor of Sociology",
+      institution: "Dr. Babasaheb Ambedkar Marathwada University",
+      bio: "Works on rural sociology.",
+      researchInterests: "Rural sociology, Migration",
+      showEmail: true,
+    });
+  });
+
+  test("clears a field the admin empties", async () => {
+    await saveMemberProfile(db(), "user-1", { designation: "Professor", bio: "Old bio" });
+
+    await saveMemberProfile(db(), "user-1", { designation: "Professor", bio: "" });
+
+    expect((await profileOf("user-1")).bio).toBeNull();
+  });
+
+  test("refuses a profile without a designation", async () => {
+    const result = await saveMemberProfile(db(), "user-1", { designation: "" });
+
+    expect(result).toEqual({ ok: false, message: "Designation is required" });
+  });
+
+  test("reports an unknown member", async () => {
+    const result = await saveMemberProfile(db(), "nobody", { designation: "Professor" });
+
+    expect(result).toEqual({ ok: false, message: "This member could not be found." });
+  });
+});
+
+describe("saveMemberPhoto", () => {
+  beforeEach(async () => {
+    await addMember(harness, "user-1");
+  });
+
+  test("sets and removes the member's photo", async () => {
+    expect(await saveMemberPhoto(db(), "user-1", PHOTO)).toEqual({ ok: true, message: "Photo saved." });
+    expect((await profileOf("user-1")).photo).toBe(PHOTO);
+
+    await saveMemberPhoto(db(), "user-1", null);
+    expect((await profileOf("user-1")).photo).toBeNull();
+  });
+
+  test("refuses something that is not a photo", async () => {
+    const result = await saveMemberPhoto(db(), "user-1", "data:text/html;base64,PHNjcmlwdD4=");
+
+    expect(result.ok).toBe(false);
+    expect((await profileOf("user-1")).photo).toBeNull();
+  });
+
+  test("needs the member's details saved first when there is no profile", async () => {
+    await db().insert(user).values({ id: "user-3", name: "No Profile", email: "np@example.org" });
+
+    const result = await saveMemberPhoto(db(), "user-3", PHOTO);
+
+    expect(result).toEqual({ ok: false, message: "Save the member's details first." });
   });
 });

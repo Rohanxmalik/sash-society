@@ -8,15 +8,23 @@ import { resizePhoto } from "@/frontend/lib/resize-photo";
 
 const READ_FAILED = "We could not read that photo. Please try another one.";
 
-export function PhotoUploader({ initial }: { initial: string | null }) {
+type SavePhoto = (photo: string | null) => Promise<{ ok: boolean; message?: string }>;
+
+export function PhotoUploader({
+  initial,
+  save: savePhoto = savePhotoAction,
+}: {
+  initial: string | null;
+  save?: SavePhoto;
+}) {
   const inputId = useId();
   const [photo, setPhoto] = useState(initial);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const save = async (next: string | null) => {
-    const result = await savePhotoAction(next);
-    setProblem(result.ok ? null : result.message);
+    const result = await savePhoto(next);
+    setProblem(result.ok ? null : (result.message ?? READ_FAILED));
     if (result.ok) setPhoto(next);
   };
 

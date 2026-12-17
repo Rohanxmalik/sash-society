@@ -41,3 +41,9 @@ export const photoSchema = z
   .string()
   .max(MAX_PHOTO_LENGTH, "This photo is too large")
   .regex(PHOTO_DATA_URL, "Please choose a JPG, PNG or WebP photo");
+
+// An admin filling in a member's public profile. Name and phone are edited
+// with the member's details, which keep the account and profile in step.
+export const adminProfileSchema = profileSchema.omit({ fullName: true, phone: true });
+
+export type AdminProfileInput = z.infer<typeof adminProfileSchema>;
