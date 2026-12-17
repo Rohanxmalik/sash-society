@@ -188,10 +188,10 @@ test("a member with no email is imported, listed, and can be given one", async (
   await page.goto(`/admin/members?q=${encodeURIComponent(name)}`);
   await page.getByRole("link", { name: "No email on file" }).click();
   await page.getByLabel("Email Address").fill(email);
-  await page.getByRole("button", { name: "Update Email" }).click();
+  await page.getByRole("button", { name: "Save Details" }).click();
 
-  await expect(page.getByText("Email updated.")).toBeVisible();
-  await expect(page.getByText(email)).toBeVisible();
+  await expect(page.getByText("Member details saved.")).toBeVisible();
+  await expect(page.getByText(email).first()).toBeVisible();
 });
 
 test("the admin imports existing members from a CSV", async ({ page }) => {

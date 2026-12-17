@@ -12,13 +12,13 @@ import { getPaymentDeps, welcomeEmailsEnabled } from "@/backend/runtime";
 import { safeLogValue } from "@/backend/safe-log";
 import { safeRedirectPath } from "@/shared/safe-redirect";
 import { importMembers, type ImportResult } from "./import-members";
+import { saveMembership, updateMemberDetails } from "./member-edit";
 import {
   approveMembership,
   reinstateMember,
   rejectMembership,
   removeMember,
   resendWelcomeEmail,
-  updateMemberEmail,
   type AdminResult,
 } from "./members";
 
@@ -32,7 +32,8 @@ const field = (formData: FormData, name: string) =>
 function finish(path: string, result: AdminResult) {
   revalidatePath("/admin", "layout");
   const notice = result.message ?? "Done.";
-  redirect(`${path}?notice=${encodeURIComponent(notice)}`);
+  const failed = result.ok ? "" : "&failed=1";
+  redirect(`${path}?notice=${encodeURIComponent(notice)}${failed}`);
 }
 
 const memberPath = (formData: FormData) =>
@@ -82,12 +83,30 @@ export async function reinstateAction(formData: FormData) {
   finish(memberPath(formData), result);
 }
 
-export async function updateMemberEmailAction(formData: FormData) {
+export async function updateMemberDetailsAction(formData: FormData) {
   await requireAdmin();
-  const result = await updateMemberEmail(
+  const result = await updateMemberDetails(getDb(), field(formData, "userId"), {
+    name: field(formData, "name"),
+    email: field(formData, "email"),
+    phone: field(formData, "phone"),
+  });
+  // Committee pages show linked members' names from a cache.
+  if (result.ok) updateTag(COMMITTEES_TAG);
+  finish(memberPath(formData), result);
+}
+
+export async function saveMembershipAction(formData: FormData) {
+  await requireAdmin();
+  const result = await saveMembership(
     getDb(),
     field(formData, "userId"),
-    field(formData, "email")
+    {
+      planSlug: field(formData, "planSlug"),
+      memberNumber: field(formData, "memberNumber"),
+      startsOn: field(formData, "startsOn"),
+      expiresOn: field(formData, "expiresOn"),
+    },
+    new Date()
   );
   finish(memberPath(formData), result);
 }

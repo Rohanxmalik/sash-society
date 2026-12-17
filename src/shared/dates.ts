@@ -6,3 +6,8 @@ export function formatDateIndia(date: Date): string {
     year: "numeric",
   });
 }
+
+// The date in India as YYYY-MM-DD, the value a date input expects.
+export function isoDateIndia(date: Date | null | undefined): string {
+  return date ? date.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) : "";
+}

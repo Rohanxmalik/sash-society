@@ -5,7 +5,6 @@ import {
   rejectAction,
   removeAction,
   resendWelcomeAction,
-  updateMemberEmailAction,
 } from "@/backend/admin/actions";
 import { getMemberDetail } from "@/backend/admin/members";
 import { requireAdmin } from "@/backend/auth/session";
@@ -14,6 +13,7 @@ import type { Membership } from "@/backend/members/repository";
 import { displayStatus } from "@/backend/members/rules";
 import { AdminTable, Cell } from "@/frontend/components/admin/admin-table";
 import { ConfirmButton } from "@/frontend/components/admin/confirm-button";
+import { MemberDetailsForm, MembershipForm } from "@/frontend/components/admin/member-edit-forms";
 import { Button } from "@/frontend/components/ui/button";
 import { FormAlert } from "@/frontend/components/ui/form-alert";
 import { FormField } from "@/frontend/components/ui/form-field";
@@ -92,11 +92,11 @@ export default async function AdminMemberPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ notice?: string }>;
+  searchParams: Promise<{ notice?: string; failed?: string }>;
 }) {
   await requireAdmin();
   const { id } = await params;
-  const { notice } = await searchParams;
+  const { notice, failed } = await searchParams;
 
   const member = await getMemberDetail(getDb(), id);
   if (!member) notFound();
@@ -114,29 +114,19 @@ export default async function AdminMemberPage({
         </p>
       </div>
 
-      {notice && <FormAlert tone="success">{notice}</FormAlert>}
+      {notice && <FormAlert tone={failed ? "error" : "success"}>{notice}</FormAlert>}
 
-      <form
-        action={updateMemberEmailAction}
-        className="flex flex-wrap items-end gap-3 max-w-lg"
-      >
-        <input type="hidden" name="userId" value={member.id} />
-        <div className="flex-1 min-w-56">
-          <FormField
-            label="Email Address"
-            name="email"
-            type="email"
-            required
-            defaultValue={memberHasEmail ? member.email : ""}
-          />
-        </div>
-        <Button type="submit" size="sm" variant="outline" className="mb-1">
-          Update Email
-        </Button>
-      </form>
+      <div className="space-y-3">
+        <h2 className="text-lg font-bold text-ink font-heading">Member Details</h2>
+        <MemberDetailsForm
+          userId={member.id}
+          name={profile?.fullName ?? member.name}
+          email={member.email}
+          phone={profile?.phone ?? ""}
+        />
+      </div>
 
       <dl className="grid gap-4 sm:grid-cols-3">
-        <Field label="Phone" value={profile?.phone} />
         <Field label="Designation" value={profile?.designation} />
         <Field label="Institution" value={profile?.institution} />
         <Field label="Country" value={profile?.country} />
@@ -169,6 +159,7 @@ export default async function AdminMemberPage({
             </tr>
           ))}
         </AdminTable>
+        <MembershipForm userId={member.id} membership={member.memberships[0] ?? null} />
       </div>
 
       <div className="space-y-3">
