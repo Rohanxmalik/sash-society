@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { admin, emailOTP } from "better-auth/plugins";
 import { clientIpHeader } from "@/backend/client-ip";
 import * as schema from "@/backend/db/schema";
@@ -39,6 +40,22 @@ const UNUSED_PATHS = [
   "/email-otp/change-email",
   "/forget-password/email-otp",
 ];
+
+// The society chose a clear "not found" over hiding who has an account:
+// members imported without an address kept waiting for an email that never
+// came. The "/request-password-reset" rate limit keeps lookups slow.
+const rejectUnknownResetEmail = createAuthMiddleware(async (ctx) => {
+  if (ctx.path !== "/request-password-reset") return;
+  const email: unknown = ctx.body?.email;
+  if (typeof email !== "string" || !email.trim()) return;
+  const found = await ctx.context.internalAdapter.findUserByEmail(email.trim());
+  if (!found) {
+    throw new APIError("NOT_FOUND", {
+      code: "EMAIL_NOT_FOUND",
+      message: "No account uses this email",
+    });
+  }
+});
 
 export type CreateAuthOptions = {
   db: Db;
@@ -89,6 +106,7 @@ export function createAuth({
         dispatch(passwordResetEmail(user.email, url));
       },
     },
+    hooks: { before: rejectUnknownResetEmail },
     rateLimit: {
       enabled: rateLimitEnabled,
       storage: "database",

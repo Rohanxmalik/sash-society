@@ -13,8 +13,8 @@ import { emailSchema } from "@/shared/validation/auth";
 
 type EmailValues = z.infer<typeof emailSchema>;
 
-// Answers the same way whether or not the account exists. The welcome email
-// links here with the member's address already filled in.
+// Says plainly when no account uses the email, so members know to ask the
+// society. The welcome email links here with the address already filled in.
 export function ForgotPasswordForm({ defaultEmail = "" }: { defaultEmail?: string }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -39,7 +39,7 @@ export function ForgotPasswordForm({ defaultEmail = "" }: { defaultEmail?: strin
   if (done) {
     return (
       <FormAlert tone="success">
-        If an account exists for that email, we have sent a reset link.
+        Reset link sent. Check your inbox, and your spam folder, for an email from SASS. It can take a minute.
       </FormAlert>
     );
   }

@@ -11,6 +11,10 @@ describe("authProblem", () => {
   test.each([
     [{ code: "INVALID_EMAIL_OR_PASSWORD", status: 401 }, "Incorrect email or password."],
     [{ code: "EMAIL_NOT_VERIFIED", status: 403 }, "Please sign up again to verify your email."],
+    [
+      { code: "EMAIL_NOT_FOUND", status: 404 },
+      "No account uses this email. Check the spelling, or write to info@sass-socio.org and the society will add it.",
+    ],
     [{ status: 429 }, "Too many attempts. Please wait a few minutes and try again."],
     [{ code: "SOMETHING_UNEXPECTED", status: 500 }, GENERIC],
   ])("explains %j", async (error, expected) => {

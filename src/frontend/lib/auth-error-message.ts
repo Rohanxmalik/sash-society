@@ -1,3 +1,5 @@
+import { siteConfig } from "@/shared/site-config";
+
 type AuthError = { code?: string; status?: number };
 
 const GENERIC_MESSAGE = "Something went wrong. Please try again.";
@@ -12,6 +14,7 @@ const MESSAGES: Record<string, string> = {
   OTP_EXPIRED: "That code has expired. Please ask for a new one.",
   TOO_MANY_ATTEMPTS: "Too many wrong codes. Please ask for a new one.",
   BANNED_USER: "This account has been removed. Please contact the society.",
+  EMAIL_NOT_FOUND: `No account uses this email. Check the spelling, or write to ${siteConfig.email} and the society will add it.`,
 };
 
 function messageFor({ code, status }: AuthError) {

@@ -296,7 +296,7 @@ test("an imported member chooses a password from the welcome email and signs in"
   await member.goto(`/forgot-password?email=${encodeURIComponent(email)}`);
   await expect(member.getByLabel("Email")).toHaveValue(email);
   await member.getByRole("button", { name: "Send Reset Link" }).click();
-  await expect(member.getByText("If an account exists")).toBeVisible();
+  await expect(member.getByText("Reset link sent")).toBeVisible();
 
   await member.goto(await latestLink(email, /reset/i));
   await member.getByLabel("New Password").fill(PASSWORD);

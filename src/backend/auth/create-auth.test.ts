@@ -268,15 +268,24 @@ describe("password reset", () => {
     return location.searchParams.get("token") ?? "";
   };
 
-  test("an unknown email gets the same answer and no email", async () => {
+  test("an unknown email is told no account uses it, and gets no email", async () => {
     await registerMember();
 
-    const known = await requestReset(EMAIL);
-    mail.length = 0;
     const unknown = await requestReset("nobody@example.org");
 
-    expect(unknown.status).toBe(known.status);
+    expect(unknown.status).toBe(404);
+    expect(await unknown.json()).toMatchObject({ code: "EMAIL_NOT_FOUND" });
     expect(mail).toHaveLength(0);
+  });
+
+  test("a known email is found whatever its capital letters", async () => {
+    await registerMember();
+    mail.length = 0;
+
+    const res = await requestReset(EMAIL.toUpperCase());
+
+    expect(res.status).toBe(200);
+    expect(mail).toHaveLength(1);
   });
 
   test("the emailed link replaces the password", async () => {
@@ -346,6 +355,20 @@ describe("rate limiting", () => {
     await failedSignIns(6, "203.0.113.5");
 
     expect((await signIn("not-the-password", "203.0.113.6")).status).toBe(401);
+  });
+
+  test("blocks one address from checking many emails on the reset form", async () => {
+    const statuses: number[] = [];
+    for (let index = 0; index < 4; index += 1) {
+      const res = await post(
+        "/request-password-reset",
+        { email: `person${index}@example.org`, redirectTo: "/reset-password" },
+        "203.0.113.9"
+      );
+      statuses.push(res.status);
+    }
+
+    expect(statuses).toEqual([404, 404, 404, 429]);
   });
 
   test("blocks one address from requesting codes for many emails", async () => {

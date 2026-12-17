@@ -114,7 +114,7 @@ test("a forgotten password can be reset by email", async ({ page }) => {
   await page.goto("/forgot-password");
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Send Reset Link" }).click();
-  await expect(page.getByText("If an account exists")).toBeVisible();
+  await expect(page.getByText("Reset link sent")).toBeVisible();
 
   await page.goto(await latestLink(email, /reset/i));
   await page.getByLabel("New Password").fill(NEW_PASSWORD);
@@ -128,12 +128,12 @@ test("a forgotten password can be reset by email", async ({ page }) => {
   await expect(page).toHaveURL("/profile");
 });
 
-test("the forgot password page does not reveal who has an account", async ({
+test("the forgot password page says when no account uses the email", async ({
   page,
 }) => {
   await page.goto("/forgot-password");
   await page.getByLabel("Email").fill(uniqueEmail());
   await page.getByRole("button", { name: "Send Reset Link" }).click();
 
-  await expect(page.getByText("If an account exists")).toBeVisible();
+  await expect(page.getByText("No account uses this email")).toBeVisible();
 });
